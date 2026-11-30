@@ -11,7 +11,7 @@ El motor, formatos soportados, privacidad, modos de captura y contrato actual de
 `BarcodeScanner` siguen definidos en [Scanner de códigos de producto](../29_BarcodeScanner.md).
 No deben duplicarse ni reemplazarse para esta tarea.
 
-**Ampliación 22/11/2026 en rama:** el resolver local admite códigos internos completos para etiquetas y conserva el motor óptico. Venta Directa incorpora comprador CF/cliente y registro atómico; ver [contrato vigente](operaciones-financieras-y-productos.md). La evidencia física anterior no certifica las nuevas etiquetas.
+**Ampliación 22/11 y actualización 29/11/2026 en rama:** el resolver local admite código interno corto, fabricante y alias de los códigos anteriores, sin duplicar productos; si hay varios productos devuelve un error controlado. Conserva el motor óptico y las reglas de selección de unidades. [Generación y migración](../15_CodigosYCanalesVenta.md). Venta Directa incorpora comprador CF/cliente y registro atómico; ver [contrato vigente](operaciones-financieras-y-productos.md). La evidencia física anterior no certifica las nuevas etiquetas.
 
 ## Objetivo
 

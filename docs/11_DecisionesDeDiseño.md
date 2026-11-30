@@ -215,7 +215,7 @@ Pedido normal usa `PED-<GUID>` y Venta desde pedido `VEN-<GUID>`, creados una so
 
 Compra conserva `COM-<GUID>`; comprobantes `CMP-<GUID>.<extensión>` y unidades el código determinista de compra + número de detalle + número de unidad. No cambian las validaciones ni índices únicos del backend.
 
-Decisión vigente tras validación manual V1 (sustituye la captura manual anterior): `Producto.CodigoInterno` es un identificador técnico automático `PRO-<GUID>`. ProductoService lo genera al crear, mediante el helper común y GUID N hexadecimal en mayúsculas. No se captura ni modifica al editar; los códigos históricos se conservan exactamente, sin regeneración ni normalización. Sigue disponible para búsqueda y trazabilidad. `ProductoInput` ya no acepta este campo. No cambia el esquema ni su índice único.
+Decisión original V1: Producto pasó de captura manual a generación backend `PRO-<GUID>`, sin edición ni cambios del índice único. **Actualización aprobada 29/11/2026, implementada en rama:** el formato vigente es `PRO-` + número mínimo de seis dígitos, preferentemente Producto.Id, con reserva transaccional y alternativa libre ante colisión. EF convierte solo el código canónico y registra mapeo/alias inmutables sin cambiar Id, inventario ni relaciones. Los textos históricos permanecen; el resolver rechaza ambigüedades. `ProductoInput` no recibe el código. Detalles en [Códigos](15_CodigosYCanalesVenta.md) y [recuperación](deployment/deployment.md#migración-de-códigos-de-producto).
 
 `Producto.CodigoBarras` continúa externo, manual y opcional. Número de documento, referencia de pago y código de país siguen siendo datos externos manuales. Clasificación completa en `15_CodigosYCanalesVenta.md`.
 

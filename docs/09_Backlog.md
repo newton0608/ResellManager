@@ -5,7 +5,8 @@
 - [x] Implementación en rama de apertura única, ajustes/reversiones, CF, pagos mixtos y anulaciones con efectos auditados.
 - [x] XLSX/PDF financieros, precios móviles, filtros, variantes, fichas agotadas y etiquetas por Producto.
 - [x] Costos desconocidos, migración acotada con respaldo y notas/informes originales y revisados.
-- [ ] Validación física de etiquetas, impresora y lectura; aplicación operativa de costos históricos con alcance revisado.
+- [x] Códigos cortos por Producto, migración/alias verificables, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm (29/11/2026, solo rama).
+- [ ] Validación física de etiquetas NIIMBOT/iPhone y lectura; despliegue autorizado de la migración de códigos con respaldo y aplicación operativa de costos históricos con alcance revisado.
 
 [Contrato de implementación y validación](modules/operaciones-financieras-y-productos.md). Las casillas de implementación no acreditan despliegue.
 
@@ -212,7 +213,7 @@ La ampliación financiera incorpora revalidación bajo transacciones SQLite, com
 - [x] Proteger registro y cancelación contra doble submit en UI.
 - [x] Mantener las ventas canceladas en modo de consulta.
 - [ ] V2: endurecer concurrencia de saldo por cliente e inventario físico sin bloqueo global.
-- [x] Auditar todos los códigos internos: Pedido y Venta normales automáticos; Producto también automático en backend como `PRO-<GUID>` tras validación manual V1, conservando códigos históricos; Compra, comprobante y unidades ya automáticos. Ver `15_CodigosYCanalesVenta.md`.
+- [x] Auditar todos los códigos internos: Pedido y Venta normales automáticos; Producto también automático en backend como `PRO-<GUID>` tras validación manual V1 (histórico; sustituido en rama el 29/11/2026 por códigos cortos con alias y mapeo); Compra, comprobante y unidades ya automáticos. Ver `15_CodigosYCanalesVenta.md`.
 - [x] Restringir Nuevo pedido manual a Importación, Catálogo y Apartado en selector y contrato del servicio. VentaDirecta permanece reservada a su flujo específico.
 - [x] Diseñar e implementar `CanalVenta` como concepto separado de `TipoPedido`, persistido en `Pedido`.
 - [x] Asignar `CanalVenta.Presencial` automáticamente al pedido de Venta Directa, sin selector adicional.

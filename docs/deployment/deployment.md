@@ -400,3 +400,19 @@ proceso no constituye una transacción conjunta entre SQLite y archivos. Para
 revertir la aplicación se puede conservar el par de archivos: la versión anterior
 sigue leyendo la imagen grande y no necesita cambios de esquema. No ejecutar
 limpiezas masivas de derivados como parte de un rollback ordinario.
+
+## Migración de códigos de Producto
+
+**Cambio preparado y probado solo en bases sintéticas y copias de prueba; no ejecutado sobre producción.** `20261130032356_CodigosProductosCortos` se aplica automáticamente mediante el inicializador EF habitual. No requiere que el usuario edite registros ni ejecute SQL manual para convertirlos. La fecha técnica del identificador usa UTC; la aprobación funcional es del 29/11/2026 en Guatemala.
+
+Antes de cualquier despliegue autorizado:
+
+1. Identificar imagen/digest y commit actuales y candidatos, ruta exacta de SQLite y todos los volúmenes. Planificar mantenimiento sin escrituras; conservar una imagen de la versión anterior.
+2. Crear y verificar el respaldo consistente descrito arriba, con la app detenida y directorios completos de SQLite (incluidos auxiliares), imágenes, comprobantes y claves. No copiar únicamente un `.db` en uso ignorando WAL. Conservar checksum, fecha, versión, permisos y una copia protegida independiente. El script existente reinicia la versión anterior: detenerla otra vez antes de sustituir la imagen.
+3. Restaurar ese respaldo en un entorno aislado con rutas de prueba y comprobar integridad SQLite. Registrar inventario de tablas, IDs, relaciones, unidades, existencias e importes; conservar una exportación de la correspondencia Id/código previa. Arrancar allí una sola instancia candidata para ejecutar EF y ensayar también el procedimiento de recuperación.
+4. Verificar ausencia de migraciones pendientes, `PRAGMA integrity_check`/`foreign_key_check`, cobertura exacta del mapeo anterior/nuevo/ProductoId, formato y unicidad de códigos nuevos y ausencia de nuevas colisiones con fabricantes/alias de otros productos. Comparar todas las tablas comerciales y campos de Producto salvo CodigoInterno con el respaldo: no deben cambiar IDs, inventario, precios, costos ni operaciones. Las ambigüedades preexistentes de lectura deben producir error controlado, no selección de otro producto.
+5. Probar lectura nueva/antigua/fabricante en los tres módulos, consultas históricas, lotes anteriores y preparación de nuevos XLSX/PDF. Validar las etiquetas físicamente con NIIMBOT/iPhone antes de dar por aceptada su impresión. Solo tras autorización de despliegue se repite respaldo/mantenimiento y arranque de una instancia contra la base real; verificar de nuevo antes de reabrir operaciones.
+
+El mapeo se guarda en `CodigosAnterioresProducto` con código anterior, nuevo, ProductoId, versión y fecha UTC. El cálculo completo, conversión, comprobaciones y registro EF son una transacción. Un fallo aborta el cambio y no registra la migración; no se debe borrar el historial EF, los alias ni forzar una segunda asignación. Revisar la causa y volver a probar una copia antes de reintentar.
+
+**Recuperación:** detener la app y preservar una copia del estado fallido y sus logs. El `Down` rechaza el downgrade porque eliminar alias invalidaría referencias ya emitidas. Restaurar el respaldo completo anterior en una ubicación controlada, junto con la imagen y configuración compatibles; comprobar checksum, integridad/FK, login, inventario, relaciones, datos históricos y archivos antes de reabrir. Si hubo operaciones posteriores al respaldo, identificarlas y conciliarlas con aprobación antes de sobrescribir datos. No confundir una reversión de imagen con recuperación de esquema/datos.

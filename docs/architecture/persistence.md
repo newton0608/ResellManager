@@ -60,7 +60,7 @@ Estado de unidad, FK de reserva y estados de pedido/venta son tokens EF de concu
 ## Contratos técnicos vigentes
 
 - Las propiedades se llaman `CodigoInterno` y `Producto.CodigoBarras`; no `InternalCode` ni `Barcode`.
-- EF configura capacidad de 50 caracteres e índice único para `CodigoInterno` de Producto, Compra, UnidadInventario, Pedido y Venta. `Producto.CodigoBarras` es opcional y tiene longitud configurada de 100 caracteres. Son contratos del modelo; no se propone renombrar ni migrar el esquema.
+- EF configura capacidad de 50 caracteres e índice único para `CodigoInterno` de Producto, Compra, UnidadInventario, Pedido y Venta. `Producto.CodigoBarras` es opcional y tiene longitud configurada de 100 caracteres. Son contratos del modelo; se conservan nombres y longitudes durante la conversión de códigos de Producto.
 - `Pedido.CanalVenta` es obligatorio, independiente de `TipoPedido` y se persiste como entero: `Presencial = 1`, `WhatsApp = 2`, `Facebook = 3`, `Web = 4`, `Otro = 5`. Venta consulta el canal mediante su pedido; no tiene una columna propia.
 - `UnidadInventario.FechaIngreso` es `DateOnly?`: las importaciones nacen sin fecha de ingreso y la recepción la asigna a las unidades existentes.
 
@@ -100,3 +100,9 @@ Estado de unidad, FK de reserva y estados de pedido/venta son tokens EF de concu
 ## Moneda de origen en compras
 
 GTQ es la moneda base. Compra y DetalleCompra conservan costos originales GTQ/USD y el tipo aplicado congelado; Total, CostoUnitario y UnidadInventario.Costo siguen siendo GTQ. La migración preserva todos los importes históricos. Consulta [contratos y compatibilidad](../28_MonedasDeCompra.md).
+
+## Códigos de Producto — 29/11/2026, implementación en rama
+
+`20261130032356_CodigosProductosCortos` añade `CodigosAnterioresProducto`, con PK CodigoAnterior, ProductoId (índice y FK Restrict), CodigoNuevo, Migracion y RegistradoUtc. Genera el mapeo completo antes de actualizar exclusivamente Productos.CodigoInterno. Se conserva el índice único existente y se añaden triggers de inmutabilidad de código/mapeo y contra colisiones cruzadas nuevas. EF también rechaza cambios al código o historial.
+
+Los Id y demás tablas comerciales se conservan. Los alias no se publican como colección de datos; se usan en consultas de búsqueda/resolución. La transacción verifica cobertura, asignación, colisiones y FK antes del registro en __EFMigrationsHistory. Las altas reservan el siguiente Id respetando sqlite_sequence en una transacción; no hay tabla de contadores comerciales. Estrategia y excepción ante colisión en [Códigos](../15_CodigosYCanalesVenta.md). El downgrade no elimina referencias emitidas: recuperar el respaldo previo junto con aplicación compatible según el [runbook](../deployment/deployment.md#migración-de-códigos-de-producto). No se ha aplicado sobre producción.

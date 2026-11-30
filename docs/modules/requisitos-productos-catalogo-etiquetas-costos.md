@@ -2,7 +2,7 @@
 
 > **Estado:** Especificación funcional aprobada; implementación en rama de trabajo, sin despliegue. [Contratos y límites de aceptación](operaciones-financieras-y-productos.md), incluida la validación física pendiente de etiquetas/NIIMBOT.
 > **Fecha inicial:** 2026-11-11
-> **Actualización funcional:** 2026-11-22 (costo desconocido, migración por Codex, notas de corrección, versionado lógico de reportes, enlaces a productos agotados y roles futuros solo como idea, sin diseño)
+> **Actualización funcional:** 2026-11-29: códigos cortos con migración/alias, exportación NIIMBOT sin copias y diseño 50 × 30 mm. Conserva lo aprobado el 22/11 sobre costos, reportes y catálogo.
 > **Áreas:** Productos, Compras, Inventario, Ventas/Reportes, Scanner, Catálogo público de Virtuosa Store y Etiquetas.
 > **Alcance:** comportamiento, criterios de aceptación y límites; los contratos técnicos se definirán tras inspeccionar el código.
 > **Control de versiones:** documentación publicada en rama de trabajo; sin merge ni despliegue.
@@ -13,7 +13,7 @@ Permitir (a) vincular productos que son distintas versiones del mismo modelo —
 
 El catálogo sigue siendo **de lectura**, sin carrito, checkout ni venta en línea. La fuente de verdad continúa siendo ResellManager. En administración, además, se facilitará localizar rápidamente los productos **pendientes de precio** mediante un filtro directo y un panel de filtros avanzados, y asignarles precio desde el teléfono. **Precio de venta desconocido** y **costo de adquisición desconocido** son necesidades distintas; ningún filtro o cálculo debe confundirlas.
 
-## 2. Contexto actual que debe respetarse
+## 2. Contexto inicial revisado (histórico al aprobar el módulo)
 
 Documentos revisados en `develop` de `newton0608/ResellManager`:
 
@@ -26,7 +26,7 @@ Documentos revisados en `develop` de `newton0608/ResellManager`:
 - [`AGENTS.md`](../../AGENTS.md): separación de capas y reglas Git, sin dependencias ni cambios ajenos a la tarea.
 - Biblioteca de decisiones del negocio, `ResellManager - Ideas y decisiones pendientes - octubre 2026.md`, §8: **«Sin precio asignado»** y panel desplegable contraído con **marca, modelo, presentación en ml, peso y atributos existentes pertinentes**. Esta necesidad antecede a la presente especificación; no implica que ya esté implementada.
 
-**Precaución:** confirmar versiones/contratos actuales al implementar. Esta especificación no afirma que las nuevas funciones ya existan.
+El contexto anterior explica la necesidad inicial. El [contrato de implementación](operaciones-financieras-y-productos.md) recoge el estado posterior: el resolver ya admite código actual, fabricante y alias; esta actualización no altera reglas financieras.
 
 ## 3. Decisiones funcionales aprobadas
 
@@ -37,7 +37,7 @@ Documentos revisados en `develop` de `newton0608/ResellManager`:
 5. Si no hay precio de venta definido o es **Q0.00**, el catálogo **no muestra «Q0.00» ni apariencia de artículo gratis**: muestra **«Consultar precio»** y facilita contacto vía el WhatsApp Business existente.
 6. El enlace de WhatsApp para consultas incluirá **nombre del producto, variante si existe, código de identificación útil y URL pública**. Reutilizar configuración de contacto ya existente; no guardar número, token o credenciales en código o Markdown.
 7. Personal autorizado podrá **poner o actualizar precios desde el celular**. La otra persona podrá imprimir etiquetas en lote posteriormente, desde una computadora; **no se necesita Bluetooth para el registro remoto del precio**.
-8. Las etiquetas serán **por Producto, no por unidad física**: las copias de un producto llevan **el mismo código interno `PRO-…`**, nombre abreviado y precio, sin identificar cada unidad de inventario. Deben funcionar aunque no exista `CodigoBarras` externo; la cantidad de copias será configurable.
+8. Las etiquetas serán **por Producto, no por unidad física**: las copias de un producto llevan **el mismo código interno `PRO-…`**, nombre completo, atributos presentes y precio, sin identificar cada unidad de inventario. Deben funcionar aunque no exista `CodigoBarras` externo; las copias se configuran manualmente en NIIMBOT.
 9. **NIIMBOT B1 es la opción preferida provisionalmente**, no una compra confirmada. Diseñar una **exportación a Excel (.xlsx) de datos para etiquetas por lote** y un PDF a tamaño real para impresión desde computadora; la importación a la aplicación NIIMBOT, plantillas, costes y compatibilidad reales deberán comprobarse con la versión elegida. No depender exclusivamente de esa marca.
 10. En **Productos (administración)** debe haber un acceso rápido visible a **«Sin precio asignado»**; adicionalmente, un panel **«Filtros avanzados»** desplegable y **contraído por defecto** que reúna marca, modelo, presentación en ml, peso y atributos existentes aplicables. No crear campos arbitrarios solo para filtrar.
 11. La edición rápida de precios desde teléfono se hará mediante **un diálogo/modal ligero** que muestre una **fotografía principal grande** y datos del producto **solo de lectura**; el **precio de venta será el único campo editable**. Tras guardar correctamente, se cierra el diálogo y **se actualizan los resultados del filtro**: el producto recién valorado deja de aparecer bajo «Sin precio asignado», sin recargar la aplicación completa ni perder los filtros activos.
@@ -155,30 +155,38 @@ Documentos revisados en `develop` de `newton0608/ResellManager`:
 
 ## 8. E — Generación y administración de etiquetas
 
+### 8.0 Códigos internos cortos y conservación de datos — aprobación 29/11/2026
+
+**COD-01.** Mantener `PRO-` y número mínimo de seis dígitos, ampliable sin truncar. Usar preferentemente `Producto.Id`, sin contador comercial adicional; código automático, único e inmutable. Conservar separado el código del fabricante y no añadir un código exclusivo de etiquetas.
+
+**COD-02.** Convertir productos existentes mediante migración EF transaccional: conservar Id y todas las relaciones, inventario, unidades, existencias, precios, costos, compras y ventas. Guardar mapeo verificable anterior/nuevo/producto y alias de lectura. Preservar textos originales en snapshots y lotes históricos; evitar nuevas colisiones incluso con referencias antiguas y códigos de fabricante.
+
+**COD-03.** Verificar el mapeo y relaciones antes de confirmar; repetir el arranque no reasigna. Probar bases sintéticas, copias y recuperación de un fallo intermedio; nunca ejecutar estas pruebas sobre producción. El [runbook de respaldo y recuperación](../deployment/deployment.md#migración-de-códigos-de-producto) es requisito previo al despliegue. Los lotes anteriores se conservan y se actualizan explícitamente creando otro lote.
+
 ### 8.1 Contenido y formato
 
 **ETI-06.** Incorporar una pantalla **«Etiquetas de productos»** accesible desde administración, con filtros (sin etiqueta, precio actualizado, producto, categoría, stock disponible y/o selección manual).
 
 **ETI-07.** Cada etiqueta deberá contener, como mínimo:
 
-- Nombre comercial legible (abreviación controlada si no cabe).
-- Precio en quetzales con dos decimales, **si existe precio mayor que Q0**; si no existe, indicar **«Consultar precio»** o permitir generar una etiqueta sin importe, sin imprimir «Q0.00».
-- **Código interno actual del producto (por ejemplo `PRO-…`)** tanto en texto como codificado en un código de barras **Code 128** u otro estándar compatible y comprobado.
-- Opcionalmente marca, talla/color/aroma y distintivo de Virtuosa Store según espacio.
+- Nombre comercial siempre presente y completo; adaptar líneas sin recortar información.
+- Precio positivo en formato `Q150.00`; cero o no definido: **«Consultar precio»**.
+- **Código interno corto actual del producto** codificado en **Code 128**, sin imprimir su valor como texto debajo ni en otra parte de la etiqueta física.
+- Atributos existentes, con descripción y valor: color, talla, capacidad, peso, presentación y adicionales como aroma. Omitir vacíos y duplicados. Orden físico: nombre, atributos, precio y barras.
 
 **ETI-08.** La impresión utilizará **el identificador interno existente como valor del código de barras**, sin crear otro ID arbitrario. Si el identificador no cumple requisitos de codificación o colisiona con otro código, advertirlo y resolverlo antes de imprimir.
 
-**ETI-09.** Tamaño inicial sugerido: **50 × 30 mm** para etiquetas adhesivas de producto. Permitir perfil configurable con ancho, alto, márgenes, resolución y orientación, así como una hoja de prueba de alineación; no fijar un tamaño único sin validar consumibles.
+**ETI-09.** Perfil inicial **50 × 30 mm**, margen 2 mm y **203 dpi**. Vista previa y PDF deben usar la misma composición física. Mantener perfiles de ancho/alto/margen/resolución; no exportar PDF que incumpla sus restricciones. Validar alineación sobre una etiqueta real al 100 %.
 
 **ETI-10.** La plantilla debe mantener **barras nítidas, zona silenciosa suficiente y altura legible**, sin reducir a una imagen borrosa o escalar de modo que el lector falle. Confirmar lectura real con el scanner existente en iPhone y, si se usa, lector físico.
 
 ### 8.2 Lotes, cantidades y resultados
 
-**ETI-11.** Poder seleccionar **muchos productos** y establecer cantidad de etiquetas por cada uno; por defecto sugerir las unidades físicas disponibles cuando tenga sentido, con posibilidad de ajustar para no desperdiciar papel.
+**ETI-11.** Seleccionar varios productos; el lote nuevo y Excel contienen **una fila por producto**. Eliminar la selección de copias del flujo NIIMBOT: se configuran manualmente en su aplicación.
 
-**ETI-12.** **Decisión aprobada: etiquetas por Producto, no por unidad física.** Todas las copias de un mismo producto codifican **el mismo `PRO-…`**; el scanner identifica el producto y sigue seleccionando unidades con sus reglas existentes. La cantidad de copias se elige por producto y no se crea trazabilidad unitaria ni un ID distinto por etiqueta.
+**ETI-12.** **Decisión aprobada: etiquetas por Producto, no por unidad física.** Todas las copias de un mismo producto codifican **el mismo `PRO-…`**; el scanner identifica el producto y sigue seleccionando unidades con sus reglas existentes. La cantidad de copias se elige en NIIMBOT y no se crea trazabilidad unitaria ni un ID distinto por etiqueta.
 
-**ETI-13.** Proporcionar **vista previa** con tamaño real, número de etiquetas, saltos, cortes y cantidad de copias antes de enviar a impresión.
+**ETI-13.** Proporcionar **vista previa** con el perfil físico, productos y validaciones de maquetación antes de exportar. No imprimir texto debajo de las barras.
 
 **ETI-14.** Producir una salida **PDF descargable** y correctamente dimensionada para impresora térmica o para impresión en hojas cuando se configure ese perfil. Esto permite imprimir desde una computadora aunque el dispositivo carezca de integración directa con ResellManager.
 
@@ -190,9 +198,9 @@ Documentos revisados en `develop` de `newton0608/ResellManager`:
 
 ### 8.3 Escaneo del código interno impreso — requisito crítico
 
-**ETI-18.** Hoy los flujos de scanner operativo priorizan/consultan `Producto.CodigoBarras`. Adaptar el **resolver local** para aceptar el valor del **código interno `PRO-…` impreso**, además de códigos externos existentes, sin consultar servicios externos por un escaneo operativo normal.
+**ETI-18.** El **resolver local** acepta el **código interno corto `PRO-…` impreso**, el del fabricante y los alias históricos. El escaneo operativo normal no consulta servicios externos ni cambia los flujos de unidades.
 
-**ETI-19.** Mantener compatibilidad con códigos externos y búsquedas manuales. Resolver colisiones y ambigüedades de manera determinista y segura; no asignar una venta al producto incorrecto si un valor coincide con códigos de distinta clase.
+**ETI-19.** Mantener códigos externos, códigos internos cortos, alias de los anteriores y búsquedas manuales. Todos deben apuntar al mismo Producto; si hay varios productos, producir error controlado sin elegir silenciosamente.
 
 **ETI-20.** Al leer una etiqueta interna en Venta Directa, seguir los controles existentes de disponibilidad y selección de unidades físicas; el código identifica el Producto, **no reserva ni vende automáticamente**. En Inventario/Nueva compra, respetar las reglas específicas del flujo.
 
@@ -200,9 +208,9 @@ Documentos revisados en `develop` de `newton0608/ResellManager`:
 
 ### 8.4 Exportación Excel para lotes NIIMBOT (compatibilidad a validar)
 
-**ETI-22.** Ofrecer además una **exportación a Excel (.xlsx) para impresión por lotes con la aplicación NIIMBOT**, que contenga al menos nombre abreviado, precio de venta, código interno, atributos distintivos y cantidad de copias. No confundir esta exportación de etiquetas con el Excel de reportes financieros.
+**ETI-22.** Exportar Excel (.xlsx) para NIIMBOT con primera fila de encabezados reales `Nombre`, `Atributos`, `Precio`, `CodigoInterno`; después solo datos. Sin metadatos, fechas, observaciones iniciales ni columna Copias. No modificar otros reportes Excel.
 
-**ETI-23.** La exportación deberá permitir una **fila por etiqueta** cuando sea necesario para el flujo de importación de la app, duplicando las filas por número de copias solicitado, o una plantilla equivalente validada con la versión real de NIIMBOT. Verificar que el tipo de código de barras, plantilla, tamaño y acceso a importación masiva estén disponibles antes de prometer impresión automática.
+**ETI-23.** Exportar **una fila por producto seleccionado**, sin duplicarla por copias. Conservar el código como texto exacto para un objeto Code 128; desactivar su texto legible en NIIMBOT. Configurar las copias en esa aplicación y validar físicamente el nuevo formato con la versión real utilizada.
 
 **ETI-24.** Mantener el **PDF a tamaño real** como alternativa independiente de la impresora; ni descargar Excel ni PDF equivale a haber impreso una etiqueta ni debe modificar existencias.
 
@@ -320,17 +328,17 @@ No seleccionar impresora por tener Bluetooth/Wi-Fi solamente. Evaluar:
 
 **ETI-AC-01.** Desde móvil se asigna precio a producto sin precio; la pantalla administrativa y el catálogo reflejan el valor actualizado en la siguiente consulta válida.
 
-**ETI-AC-02.** Desde escritorio se seleccionan 3 productos, 2/1/4 copias; la vista previa y el PDF contienen **7 etiquetas por Producto**, no por unidades físicas, del tamaño configurado. Todas las copias del mismo producto llevan el **mismo `PRO-…`** y precio.
+**ETI-AC-02.** Seleccionar tres productos produce tres vistas y tres páginas PDF válidas del perfil 50 × 30 mm a 203 dpi, con nombre, atributos presentes, precio y Code 128 sin texto inferior. Probar nombres largos, productos sin atributos y bloqueo del PDF ante desbordamientos; las copias se configuran en NIIMBOT.
 
-**ETI-AC-03.** Producto sin `CodigoBarras` de fabricante imprime `PRO-…` como Code 128; al escanearlo con el flujo existente de Venta Directa e Inventario se identifica **el producto correcto** sin consulta a terceros y sin venta automática.
+**ETI-AC-03.** Producto sin código de fabricante imprime el código interno corto como Code 128. El código nuevo, el anterior mediante alias y el del fabricante resuelven al mismo Id en Venta Directa, Inventario y Nueva Compra, sin duplicar inventario ni vender automáticamente; una coincidencia entre varios productos produce error controlado.
 
-**ETI-AC-04.** Producto cuyo precio cambió puede reimprimirse; no se muestran etiquetas antiguas como si tuvieran el precio nuevo.
+**ETI-AC-04.** Producto cuyo nombre, atributos, precio o código cambió exige nuevo lote para exportar. Los lotes/formato anteriores se consultan intactos y se actualizan explícitamente creando otro lote; no se presentan como actuales.
 
 **ETI-AC-05.** Exportar/abrir PDF no modifica stock ni marca automáticamente las etiquetas como impresas. Fallos de impresora no cambian inventario ni precio.
 
 **ETI-AC-06.** La impresión es legible con papel real, dimensiones exactas, escaneo en iPhone (incluido el navegador usado para el scanner) y, si procede, lector físico.
 
-**ETI-AC-07.** Un lote de 3 productos con 2/1/4 copias genera Excel de etiquetas apto para revisión con **7 filas imprimibles**, sin datos de costos, y el PDF alternativo conserva siete etiquetas. Su compatibilidad real con la app NIIMBOT se valida antes de dar la integración por terminada.
+**ETI-AC-07.** Tres productos generan Excel con encabezados reales en fila 1 y **tres filas de datos**, sin metadatos ni Copias. Código interno como texto exacto, precio positivo `Q150.00` y Q0/ausente «Consultar precio». El PDF válido conserva tres páginas; la importación e impresión físicas del nuevo formato en NIIMBOT quedan pendientes de aceptación.
 
 **COS-AC-01.** Se registra una unidad de las cajas recientes sin documento que confirme su costo, queda «Costo no registrado» y se puede fotografiar, poner precio de venta y gestionar inventario sin inventar Q0.00.
 

@@ -2,7 +2,7 @@
 
 Este documento reúne planificación posterior al alcance original V1. Algunas piezas se adelantaron y ya existen en la base auditada el 05/10/2026; se distingue su estado para no repetir implementaciones.
 
-**Actualización 22/11/2026 — implementación en rama, sin release:** apertura y movimientos auditables, CF con anulación completa, XLSX/PDF financieros, precios, variantes, fichas agotadas, etiquetas y costos con revisión histórica ya tienen implementación. Ver [contrato y límites](modules/operaciones-financieras-y-productos.md). La prueba física de etiquetas y aplicación acotada de costos históricos permanecen operativas; los objetivos generales V2 siguientes no se dan por completados en conjunto.
+**Actualización 22/11/2026 — implementación en rama, sin release:** apertura y movimientos auditables, CF con anulación completa, XLSX/PDF financieros, precios, variantes, fichas agotadas, etiquetas y costos con revisión histórica ya tienen implementación. Ver [contrato y límites](modules/operaciones-financieras-y-productos.md). **Actualización 29/11/2026:** códigos cortos/mapeo/alias, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm implementados en rama. La prueba física NIIMBOT/iPhone, el despliegue autorizado de la conversión de códigos con respaldo y la aplicación acotada de costos históricos permanecen pendientes operativos; los objetivos generales V2 siguientes no se dan por completados en conjunto.
 
 La intención es evitar que V2 se convierta en una sola entrega demasiado grande. Por ello se divide conceptualmente en cuatro bloques:
 

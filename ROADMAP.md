@@ -4,7 +4,7 @@ Resumen de planificación desde una V1 productiva. Versión global actual: **`v1
 
 ## Ampliación financiera y de productos en rama de trabajo
 
-Implementados apertura única de cartera, Movimientos y Ajustes, CF con pagos mixtos y anulaciones, exportaciones, precios móviles, variantes, fichas agotadas, etiquetas y costos desconocidos con correcciones trazables. [Contrato y límites de aceptación](docs/modules/operaciones-financieras-y-productos.md). No constituyen una release desplegada; siguen pendientes pruebas físicas de impresión/lectura y la aplicación revisada de la migración de costos sobre datos reales.
+Implementados apertura única de cartera, Movimientos y Ajustes, CF con pagos mixtos y anulaciones, exportaciones, precios móviles, variantes, fichas agotadas, etiquetas y costos desconocidos con correcciones trazables. [Contrato y límites de aceptación](docs/modules/operaciones-financieras-y-productos.md). Actualización 29/11/2026: implementados códigos cortos con alias/migración EF, Excel NIIMBOT con una fila por producto y diseño compartido PDF/vista previa 50 × 30 mm. No constituyen una release desplegada; siguen pendientes pruebas físicas de impresión/lectura y la aplicación autorizada de las migraciones de códigos y costos sobre datos reales. [Respaldo y recuperación](docs/deployment/deployment.md#migración-de-códigos-de-producto).
 
 ## V1 — Sistema interno en producción
 

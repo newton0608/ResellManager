@@ -487,6 +487,8 @@ Se conserva el cierre V1 anterior; este ajuste no reabre la fase ni cambia regla
 
 ## 13. Decisiones posteriores a validación manual: pedidos y productos
 
+**Registro histórico de septiembre:** el formato PRO-GUID y la ausencia de migración descritos abajo corresponden a aquella validación. La [actualización en rama del 29/11/2026](15_CodigosYCanalesVenta.md) sustituye únicamente el código de Producto por uno corto, con migración y alias; no altera los resultados históricos de esta sección.
+
 - VentaDirecta se retiró del selector de Nuevo pedido: su pedido nace desde el flujo específico de Venta Directa. Importacion, Catalogo y Apartado comparten una lista permitida en Application, usada por el selector, el modelo y `PedidoService.CrearManualAsync`. Este contrato rechaza VentaDirecta e incluso valores de enum desconocidos sin persistir un pedido.
 - `TipoPedido.VentaDirecta` sigue en dominio con el mismo valor. El flujo directo conserva CanalVenta.Presencial, pedido `PED-VD-`, venta `VEN-VD-` y reintentos existentes; no se cambió VentaService.
 - `Producto.CodigoInterno` pasa a identificador técnico automático `PRO-<GUID>` (GUID N de 32 hexadecimales en mayúsculas). ProductoService lo genera una vez por nueva entidad mediante CodigosInternos, no desde la UI.

@@ -1,6 +1,6 @@
 # Códigos internos y canales de venta
 
-Estado vigente tras validación manual V1. Sustituye los pendientes históricos de Fase 5.7 y la decisión anterior de capturar manualmente el código de Producto. La generación de Producto y la restricción de pedidos manuales no requieren cambios de esquema.
+Estado vigente en rama al 29/11/2026, sin despliegue. La decisión aprobada de códigos cortos sustituye el formato PRO-GUID de Producto e incorpora una migración EF; los formatos de Compra, UnidadInventario, Pedido y Venta se conservan.
 
 ## 1. Clasificación y decisión final
 
@@ -15,7 +15,7 @@ Un nombre de propiedad no determina su tratamiento: se revisó `CodigoInterno` e
 | Compra | A: técnico del sistema | Automático: `COM-<GUID>` |
 | Nombre físico del comprobante | A: técnico del sistema (no propiedad CodigoInterno) | Automático: `CMP-<GUID>.<extensión>` |
 | UnidadInventario | A: técnico del sistema | Automático en CompraService: `<código-compra>-<detalle:D2>-<unidad:D3>` |
-| Producto.CodigoInterno | A: técnico del sistema | Automático en backend: `PRO-<GUID>`; conserva validación e índice de unicidad |
+| Producto.CodigoInterno | A: técnico del sistema | Automático en backend: `PRO-000001`, mínimo seis dígitos y ampliable; único e inmutable |
 | Producto.CodigoBarras | B: referencia externa | Manual y opcional |
 | ComprobanteCompra.NumeroDocumento | B: documento externo | Manual y opcional |
 | Pago.Referencia | B: referencia de cobro/banco | Manual y opcional |
@@ -25,15 +25,21 @@ Cliente, Categoría, Proveedor, DetalleCompra, DetallePedido, DetalleVenta y Pag
 
 ## 2. Producto: generación automática y códigos históricos
 
-`ProductoService.CrearAsync` genera el código técnico una sola vez para la entidad a persistir, mediante `CodigosInternos.CrearCodigoProducto()`. No depende de Blazor ni de un código enviado por otro caller. `ProductoInput`, compartido por creación y edición, no contiene CodigoInterno; `ProductoDto` conserva el dato de salida.
+`ProductoService.CrearAsync` reserva el próximo `Producto.Id` de SQLite y genera `PRO-` + número con formato `D6` dentro de la misma transacción de escritura. Respeta `sqlite_sequence` para no reutilizar IDs eliminados. Ejemplos: Id 1 → `PRO-000001`; Id 1000000 → `PRO-1000000`. No existe un contador comercial adicional. Si el código preferido pertenece a otro producto como código actual, alias o código de fabricante, usa un número superior al máximo numérico ocupado; en esa excepción el número del código puede diferir del Id. Un índice único, la transacción y restricciones de base complementan la validación del servicio.
 
-La edición no asigna ni normaliza el código persistido: códigos históricos como `CAM-001` se conservan exactamente. No hay migración de datos. El formulario no ofrece un input de código interno en creación ni edición; detalle, listados y selectores conservan su trazabilidad. `IProductoService.BuscarAsync` mantiene búsquedas por nombre, código interno y código de barras. `CodigoBarras` es un dato externo separado, manual y opcional; nunca se genera automáticamente.
+`ProductoInput` no recibe CodigoInterno; `ProductoDto` conserva el dato de salida. La edición nunca regenera el código. EF y un trigger SQLite impiden cambiarlo después de asignado. `CodigoBarras` sigue externo, manual y opcional; nunca se sustituye con el código interno ni se crea otro identificador especial para etiquetas.
+
+La migración `20261130032356_CodigosProductosCortos` convierte los códigos previos usando preferentemente el Id, sin cambiarlo ni crear productos. Primero resuelve el mapeo completo y evita apropiarse de códigos internos/externos de otros productos, después actualiza únicamente `Productos.CodigoInterno`. `CodigosAnterioresProducto` conserva código anterior, nuevo, ProductoId, versión y fecha UTC; su FK es restrictiva y el historial no admite edición ni borrado. Los snapshots, comandos y lotes históricos retienen sus textos originales.
+
+La conversión, sus validaciones y el registro EF son una transacción. Repetir el arranque no reasigna códigos. Se verifica mapeo completo, códigos asignados, ausencia de nuevas colisiones y claves foráneas antes de confirmar. La recuperación utiliza el respaldo completo previo y la aplicación compatible; no se destruyen alias mediante un downgrade. Procedimiento y validación previa sobre copia en el [runbook](deployment/deployment.md#migración-de-códigos-de-producto).
+
+El resolver local admite código actual, fabricante y alias mediante una consulta por producto: varias coincidencias del mismo producto no lo duplican; varios productos producen un error controlado. Las ambigüedades preexistentes entre códigos de fabricante y antiguos se conservan como evidencia y se rechazan al leer, sin elegir silenciosamente. Buscar/listar administrativamente y buscar en catálogo incluyen alias antes de limitar/paginar, manteniendo la elegibilidad pública y sin publicar el historial de alias.
 
 ## 3. Generación y estabilidad
 
-`GUID` significa los 32 caracteres hexadecimales de `Guid.NewGuid().ToString("N").ToUpperInvariant()`, sin guiones internos. No se emplean contadores de UI ni `MAX()+1`.
+Para Pedido, Venta, Compra y comprobantes, `GUID` significa los 32 caracteres hexadecimales de `Guid.NewGuid().ToString("N").ToUpperInvariant()`, sin guiones internos. Producto sigue la reserva transaccional descrita arriba; ningún código depende de un contador de UI.
 
-- `CodigosInternos` genera Pedido normal, Venta normal, Compra y Producto. Para Producto, la autoridad de generación es el backend al crear la entidad; editar nunca llama al generador.
+- `CodigosInternos` conserva los generadores GUID de Pedido/Venta/Compra y formatea el número reservado de Producto. El backend es la autoridad; editar nunca llama al generador.
 - `PedidoNuevo`, `VentaNueva` y `CompraNueva` conservan sus códigos en campos inicializados una vez por instancia del formulario, no durante cada render ni submit.
 - `VentaPresentacion` conserva los prefijos y generadores directos existentes. `VentaDirectaForm` inicializa una sola vez tanto el código de pedido como el de venta.
 - Si falla la creación del pedido directo se reintenta con el mismo código. Si el pedido ya quedó creado y falla la venta, se reutiliza ese pedido.
@@ -41,7 +47,7 @@ La edición no asigna ni normaliza el código persistido: códigos históricos c
 - Recargar la página, cerrar el navegador o perder el circuito no constituye un reintento de la misma instancia. No se implementó recuperación persistente ni idempotencia distribuida.
 - Los inputs de Pedido, Venta y Compra continúan enviando el código al servicio. ProductoInput ya no lo recibe: ProductoService lo genera. Las validaciones de unicidad del backend y los índices únicos se conservan.
 
-Los códigos existentes no se renumeran. Se muestran cuando aportan trazabilidad, sin exigir que la usuaria los invente.
+Solo los códigos de Producto se convierten mediante la migración aprobada, conservando sus alias y referencias históricas. Los demás códigos existentes no se renumeran. Se muestran cuando aportan trazabilidad, sin exigir que la usuaria los invente.
 
 ## 4. Unidades y comprobantes: estrategia conservada
 
@@ -88,4 +94,4 @@ La deuda, inventario disponible y utilidad no se sustituyen por métricas de con
 
 ## 7. Límites V1 / pendientes V2
 
-La [ampliación financiera y productos](modules/operaciones-financieras-y-productos.md), implementada en rama, añade registro atómico de Venta Directa, autorización puntual, anulación completa CF y protección transaccional/concurrencia EF. Publica el código interno completo como referencia comercial y lo admite en el resolver local, sin cambiar su generación ni acortarlo. El sistema general de roles, administración de usuarios, escalado distribuido, cambios/devoluciones adicionales, ecommerce e integraciones automáticas siguen fuera de alcance. La evidencia física anterior no certifica etiquetas nuevas.
+La [ampliación financiera y productos](modules/operaciones-financieras-y-productos.md), implementada en rama, añade registro atómico de Venta Directa, autorización puntual, anulación completa CF y protección transaccional/concurrencia EF. Publica el código interno como referencia comercial y lo admite en el resolver local. La actualización del 29/11/2026 incorpora códigos cortos y alias históricos conforme a esta guía. El sistema general de roles, administración de usuarios, escalado distribuido, cambios/devoluciones adicionales, ecommerce e integraciones automáticas siguen fuera de alcance. La evidencia física anterior no certifica etiquetas nuevas.

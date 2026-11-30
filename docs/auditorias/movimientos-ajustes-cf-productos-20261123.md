@@ -42,3 +42,108 @@ Antes de publicar debe revisarse la API pública y el acceso por enlace a fichas
 Quedan fuera de esta evidencia la cámara real, Safari/iPhone y la impresión/lectura física de etiquetas NIIMBOT. La aceptación física previa del scanner V1.4 no certifica las nuevas etiquetas. Un código PRO-GUID completo necesita aproximadamente 117 mm de ancho a 203 dpi con dos puntos por módulo; no se ha declarado compatibilidad con 50 mm.
 
 La configuración de IDs administrativos, preparación del alcance real de costos Q0, respaldo/restauración del entorno y ejecución de migraciones sobre producción son tareas operativas no ejecutadas. No se diseñó un sistema general de roles, ni cierres fiscales/contables, ni devoluciones parciales o de ventas ajenas a CF.
+
+## Actualización de etiquetas y códigos — 29/11/2026, Guatemala
+
+Trabajo sobre `feature/movimientos-ajustes-cf-productos`, base `704b480a00c640210780ef2102759ce7e70e3003`. Se conserva el árbol original de `chore/agent-workflow`, incluidos AGENTS/MEMORY/README y documentos relacionados; su status y diffs preparados/no preparados se comparan por SHA-256 con el inicio de esta tarea. Esta actualización no hace push, PR, merge, despliegue ni accesos a datos reales. Código y pruebas conservados en el commit local `107a3f2`.
+
+### Resultado y estrategia
+
+Producto usa `PRO-` + número `D6`, ampliable. La reserva usa el próximo Id nativo de SQLite en transacción, respetando sqlite_sequence; no existe un contador comercial adicional. Ante colisión con código actual, fabricante o alias, conserva el Id y utiliza un número libre superior al máximo ocupado. Código actual y mapeo histórico son inmutables. El fabricante conserva su campo independiente.
+
+La migración EF `20261130032356_CodigosProductosCortos` resuelve primero el mapeo completo, registra anterior/nuevo/ProductoId/versión/UTC, convierte únicamente Productos.CodigoInterno y verifica cobertura, asignación, nuevas colisiones y FK en la misma transacción. Se probó una copia SQLite de un esquema anterior con productos, imágenes, variantes, compra, unidades disponible/vendida, pedido, venta, pago, lote y comando históricos. La huella de todas las tablas comerciales y campos de Producto salvo código quedó idéntica; la fuente permaneció idéntica por SHA-256. Repetir la migración no reasigna. Un trigger de fallo sintético en el segundo producto demostró rollback completo del esquema, datos y registro EF; retirar el fallo permitió reintentar correctamente.
+
+El resolver acepta nuevo/antiguo/fabricante sin duplicar productos ni inventario; las ambigüedades preexistentes producen excepción controlada, nunca una selección silenciosa. Las búsquedas con límite y el catálogo paginado incluyen alias manteniendo la elegibilidad de maestros recibidos/disponibles y la privacidad. El [procedimiento previo de respaldo y recuperación](../deployment/deployment.md#migración-de-códigos-de-producto) exige copia consistente y ensayo aislado; el Down bloquea eliminar referencias emitidas y requiere recuperar respaldo y aplicación compatibles.
+
+### Archivos y formatos
+
+Excel NIIMBOT: encabezados exactos en fila 1 `Nombre`, `Atributos`, `Precio`, `CodigoInterno`; una fila por producto, celdas de texto, código exacto, sin metadatos ni Copias. Precio `Q150.00` o «Consultar precio»; atributos presentes con descripción, sin vacíos ni duplicados. Los demás reportes Excel conservan su formato.
+
+PDF y SVG usan el mismo plan de 50 × 30 mm, margen 2 mm y 203 dpi: nombre completo, atributos presentes, precio y Code 128 B/C, sin valor del código como texto. Módulos de dos puntos, zonas silenciosas de diez módulos por lado, altura mínima 8 mm y rechazo completo del PDF si el contenido no cabe. Una fuente DejaVu normal/negrita con licencia incorporada evita métricas cero en Skia Linux sin fontconfig; el SVG usa sus contornos y el PDF su fuente embebida. Se detectó y corrigió el redondeo del MediaBox de Skia, verificando dimensiones con tolerancia inferior a 0.001 pt en pruebas. Referencia técnica del [redondeo en Skia m151](https://github.com/google/skia/blob/chrome/m151/src/pdf/SkPDFDocument.cpp) y [contornos SKFont](https://learn.microsoft.com/en-us/dotnet/api/skiasharp.skfont.gettextpath?view=skiasharp).
+
+UI sin selector de copias: selección, revisión compartida, Excel/PDF válido y confirmación manual. Los lotes versión 1, snapshots y resultados anteriores se conservan consultables; la actualización explícita crea otro lote versión 2 con una fila por producto. Exportar no marca impresión.
+
+### Validación de esta actualización
+
+- Compilación final: 0 errores y 0 advertencias. EF sin diferencias de modelo pendientes de migración.
+- Área ampliada de etiquetas/migración/productos/medidas: **61 correctas, 0 fallidas y 0 omitidas**, incluida búsqueda pública por alias con límite y elegibilidad. Registro `area-cierre.trx`.
+- Regresión de cierre: **1108 correctas, 0 fallidas y 0 omitidas**, en 2 min 40 s, con máximo cuatro hilos xUnit y sin navegadores simultáneos. Registro `regresion-cierre.trx`. Una ejecución anterior interrumpida por SIGTERM no produjo resultado y fue repetida; no se cambió configuración de producto.
+- `npm ci`, `npm run css:build` y 140 pruebas JS correctas; se conserva el vendor fijado del scanner, sin nueva dependencia de runtime ni de navegador en package/lockfile.
+- QA óptico existente: 80 comprobaciones, 28 decodificaciones a 320/390/768/1440 px, sin errores. QA markup operativo: 84 estados (21 por ancho), tres pruebas .NET de HTML real correctas.
+- `npm run qa:etiquetas`: cinco escenarios completos, incluidos arranque real sobre copia de esquema anterior, alta de código corto, tres productos con/sin atributos y nombre largo, descargas XLSX/PDF, nueve escaneos (nuevo/alias/fabricante × Inventario/Venta Directa/Nueva Compra), lote antiguo y regeneración explícita. Confirmación de impresión simulada solo sobre el lote sintético; dos unidades y una venta histórica intactas.
+- `npm run qa:finanzas`: seis escenarios existentes correctos, incluidas apertura/ajustes, CF, devoluciones, costos, catálogo y etiquetas actualizadas, con saldo final preservado. No se modificó lógica financiera.
+- Chromium 141.0.7390.37 y Playwright 1.56.1, móvil 390 y escritorio 1440 px sin overflow ni errores JS. Inspección visual de ambas capturas y del PDF rasterizado a 203 dpi; lectura óptica del PNG generado desde el PDF con el decoder existente. No equivale a papel impreso.
+- Diff completo y whitespace revisados; lista de archivos de esta actualización al final.
+
+Evidencia local ignorada por Git: `.artifacts/etiquetas-codigos-resultados/` (build/TRX/EF/QA), `.artifacts/etiquetas-codigos-20261129/` (base sintética anterior y muestras PDF/SVG), `.artifacts/etiquetas-codigos-browser/1796011781954/` (XLSX, PDF, PNG 203 dpi, capturas, informe y copia migrada) y `.artifacts/finanzas-productos/1796011951174/`. `npm run qa:etiquetas` genera sus propios fixtures si no se indica `ETIQUETAS_QA_DIRECTORY`; requiere build previo y las variables Playwright ya documentadas. Las cuentas e imágenes de QA son sintéticas; no se registran secretos reales.
+
+### Pendientes físicos y operativos
+
+En NIIMBOT importar el nuevo XLSX, comprobar cuatro encabezados, una fila por producto y contenido exacto. Vincular Nombre/Atributos/Precio a texto y CodigoInterno a Code 128 con texto legible desactivado; elegir copias en NIIMBOT. Probar precio positivo/cero, atributos completos/ausentes y nombre largo sobre consumible 50 × 30 mm, márgenes, alineación y legibilidad. Si se usa PDF, imprimir al 100 % sin ajustar a página.
+
+Escanear el papel nuevo, etiquetas antiguas y códigos de fabricante en iPhone con los tres módulos; registrar impresora, consumible, iOS, navegador y versiones. Confirmar manualmente solo impresiones efectuadas. La compatibilidad física queda pendiente del usuario; la aceptación previa del scanner no la sustituye. No se ejecutó ni se autoriza aquí la migración sobre producción, la migración de costos reales ni cambios de roles.
+
+### Inventario de archivos modificados en esta actualización
+
+**Aplicación, dominio, persistencia y etiquetas**
+
+- `src/ResellManager.Application/Common/CodigosInternos.cs`
+- `src/ResellManager.Application/Interfaces/IEtiquetasService.cs`
+- `src/ResellManager.Domain/Entities/CodigoAnteriorProducto.cs`
+- `src/ResellManager.Infrastructure/Persistence/Configurations/CodigoAnteriorProductoConfiguration.cs`
+- `src/ResellManager.Infrastructure/Persistence/Migrations/20261130032356_CodigosProductosCortos.Designer.cs`
+- `src/ResellManager.Infrastructure/Persistence/Migrations/20261130032356_CodigosProductosCortos.cs`
+- `src/ResellManager.Infrastructure/Persistence/Migrations/ResellManagerDbContextModelSnapshot.cs`
+- `src/ResellManager.Infrastructure/Persistence/ResellManagerDbContext.cs`
+- `src/ResellManager.Infrastructure/ResellManager.Infrastructure.csproj`
+- `src/ResellManager.Infrastructure/Resources/Etiquetas/DejaVuSans-Bold.ttf`
+- `src/ResellManager.Infrastructure/Resources/Etiquetas/DejaVuSans.ttf`
+- `src/ResellManager.Infrastructure/Resources/Etiquetas/LICENSE.txt`
+- `src/ResellManager.Infrastructure/Services/AtributosEtiquetas.cs`
+- `src/ResellManager.Infrastructure/Services/CatalogoPublicoService.cs`
+- `src/ResellManager.Infrastructure/Services/Codigo128Etiquetas.cs`
+- `src/ResellManager.Infrastructure/Services/CodigosProducto.cs`
+- `src/ResellManager.Infrastructure/Services/DisenoEtiquetas.cs`
+- `src/ResellManager.Infrastructure/Services/EtiquetasService.cs`
+- `src/ResellManager.Infrastructure/Services/FuentesEtiquetas.cs`
+- `src/ResellManager.Infrastructure/Services/InformeArchivos.cs`
+- `src/ResellManager.Infrastructure/Services/MasterDataServices.cs`
+- `src/ResellManager.Web/Components/Pages/EtiquetasPagina.razor`
+- `src/ResellManager.Web/Finanzas/FinanzasEndpoints.cs`
+- `src/ResellManager.Web/wwwroot/css/tailwind.css`
+
+**Pruebas y arneses QA**
+
+- `tests/ResellManager.Tests/AutenticacionIntegracionTests.cs`
+- `tests/ResellManager.Tests/CatalogoV14MigracionTests.cs`
+- `tests/ResellManager.Tests/CodigosProductosCortosTests.cs`
+- `tests/ResellManager.Tests/CompraProductoFlujoTests.cs`
+- `tests/ResellManager.Tests/CreacionPedidoProductoTests.cs`
+- `tests/ResellManager.Tests/EtiquetasNiimbotTests.cs`
+- `tests/ResellManager.Tests/FormularioUxTests.cs`
+- `tests/ResellManager.Tests/ProductoMedidasTests.cs`
+- `tests/ResellManager.Tests/ProductosOperacionesTests.cs`
+- `tests/ResellManager.Tests/TestDatabase.cs`
+- `tests/etiquetas-codigos.browser.mjs`
+- `tests/finanzas-productos.browser.mjs`
+
+**Documentación y comandos de proyecto**
+
+- `CHANGELOG.md`
+- `ROADMAP.md`
+- `docs/09_Backlog.md`
+- `docs/11_DecisionesDeDiseño.md`
+- `docs/14_Alcance_V1.md`
+- `docs/15_CodigosYCanalesVenta.md`
+- `docs/18_Fase510_CierreV1.md`
+- `docs/19_V2_Pendientes.md`
+- `docs/25_CatalogoPublicoBackend.md`
+- `docs/architecture/persistence.md`
+- `docs/auditorias/movimientos-ajustes-cf-productos-20261123.md`
+- `docs/deployment/deployment.md`
+- `docs/modules/operaciones-financieras-y-productos.md`
+- `docs/modules/productos.md`
+- `docs/modules/requisitos-productos-catalogo-etiquetas-costos.md`
+- `docs/modules/scanner-operativo-v2-1.md`
+- `docs/planes/movimientos-ajustes-cf-y-productos.md`
+- `package.json`
