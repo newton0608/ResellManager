@@ -174,7 +174,7 @@ public sealed class FormularioUxTests
         {
             var servicio = new ProductoService(test.Db);
             var creado = Assert.Single(await servicio.BuscarAsync("Producto del reintento"));
-            Assert.Matches("^PRO-[A-F0-9]{32}$", creado.CodigoInterno);
+            Assert.Matches("^PRO-[0-9]{6,}$", creado.CodigoInterno);
             Assert.Equal(creado.Id, Assert.Single(await servicio.BuscarAsync(creado.CodigoInterno)).Id);
         }
     }

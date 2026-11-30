@@ -138,9 +138,19 @@ internal static class Codigo128Etiquetas
         "2331112"];
     internal static IReadOnlyList<int> Simbolos(string codigo)
     {
-        if(codigo.Length is <1 or >100 || codigo.Any(c=>c<' '||c>'~'))throw new ArgumentException("El código no puede codificarse con Code 128 B.");
-        var datos=new List<int>{104}; var suma=104;
-        for(var i=0;i<codigo.Length;i++){var valor=codigo[i]-32;datos.Add(valor);suma+=valor*(i+1);}
+        if(codigo.Length is <1 or >100 || codigo.Any(c=>c<' '||c>'~'))
+            throw new ArgumentException("El código no puede codificarse con Code 128.");
+        var datos=new List<int>{104}; // Start B: el prefijo PRO- conserva sus cuatro caracteres.
+        if(codigo.StartsWith("PRO-",StringComparison.Ordinal) && codigo.Length>=10 && codigo[4..].All(c=>c is >= '0' and <= '9'))
+        {
+            var prefijo=4+(codigo.Length-4)%2;
+            foreach(var c in codigo[..prefijo])datos.Add(c-32);
+            datos.Add(99); // Switch C: pares numéricos, sin cambiar el contenido del identificador.
+            for(var i=prefijo;i<codigo.Length;i+=2)datos.Add((codigo[i]-'0')*10+codigo[i+1]-'0');
+        }
+        else foreach(var c in codigo)datos.Add(c-32); // Los códigos históricos siguen utilizando B.
+        var suma=datos[0];
+        for(var i=1;i<datos.Count;i++)suma+=datos[i]*i;
         datos.Add(suma%103);datos.Add(106);return datos;
     }
     internal static int[] Anchuras(string codigo)=>Simbolos(codigo).SelectMany(s=>Patrones[s].Select(c=>c-'0')).ToArray();

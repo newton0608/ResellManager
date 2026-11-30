@@ -16,7 +16,10 @@ internal static class InformeArchivos
             : new(nombre + ".pdf", "application/pdf", Pdf(nombre, columnas, filas, meta));
     }
 
-    private static byte[] Excel(string[] columnas, IReadOnlyList<object?[]> filas, string meta)
+    internal static ArchivoInformeDto ExcelEtiquetas(string[] columnas,IReadOnlyList<object?[]> filas) =>
+        new("etiquetas-niimbot.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",Excel(columnas,filas,null));
+
+    private static byte[] Excel(string[] columnas, IReadOnlyList<object?[]> filas, string? meta)
     {
         using var memoria = new MemoryStream();
         using (var zip = new ZipArchive(memoria, ZipArchiveMode.Create, true))
@@ -28,7 +31,8 @@ internal static class InformeArchivos
             Escribir("xl/_rels/workbook.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>");
             XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             var data = new XElement(ns + "sheetData"); var indice = 0;
-            foreach (var valores in new[] { new object?[] { meta }, columnas.Cast<object?>().ToArray() }.Concat(filas))
+            var inicio=meta is null ? new[]{columnas.Cast<object?>().ToArray()} : new[]{new object?[]{meta},columnas.Cast<object?>().ToArray()};
+            foreach (var valores in inicio.Concat(filas))
             {
                 var row = new XElement(ns + "row", new XAttribute("r", ++indice));
                 for (var i = 0; i < valores.Length; i++)

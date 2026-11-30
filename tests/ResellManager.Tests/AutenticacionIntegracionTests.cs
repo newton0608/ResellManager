@@ -41,6 +41,7 @@ public sealed class AutenticacionIntegracionTests : PruebaWebAislada
     [InlineData("/informes/ventas-cf/pdf")]
     [InlineData("/costos/informe/xlsx?desde=2026-01-01&hasta=2026-12-31")]
     [InlineData("/etiquetas/11111111-1111-1111-1111-111111111111/pdf")]
+    [InlineData("/etiquetas/11111111-1111-1111-1111-111111111111/vista/1.svg")]
     public async Task ExportacionesFinancierasYProductos_ExigenSesion(string ruta)
     {
         using var cliente=CrearCliente();

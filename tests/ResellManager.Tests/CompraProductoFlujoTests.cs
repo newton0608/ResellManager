@@ -83,7 +83,7 @@ public sealed class CompraProductoFlujoTests
         Assert.Same(linea, modelo.Detalles[0]);
         Assert.NotNull(linea.ProductoSeleccionado);
         Assert.Equal(linea.ProductoSeleccionado.Id, linea.ProductoId);
-        Assert.Matches("^PRO-[A-F0-9]{32}$", linea.ProductoSeleccionado.CodigoInterno);
+        Assert.Matches("^PRO-[0-9]{6,}$", linea.ProductoSeleccionado.CodigoInterno);
         Assert.Equal(barras, linea.ProductoSeleccionado.CodigoBarras);
         var despues = modelo.ToInput("COM-PRUEBA");
         Assert.Equal(antes.ProveedorId, despues.ProveedorId);

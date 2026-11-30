@@ -54,14 +54,33 @@ public sealed class ProductosOperacionesTests
         await Assert.ThrowsAsync<InvalidOperationException>(()=>consulta.ObtenerPorCodigoBarrasAsync(t.Producto.CodigoInterno));
     }
     [Fact]
-    public async Task Productos_EtiquetasCopiasXlsxPdf_NoMarcanImpresionNiCambianStock()
+    public async Task Productos_AliasAntesDelLimite_ConservaElegibilidadPublica()
     {
-        await using var t=await TestDatabase.CreateAsync();t.Producto.CodigoInterno="PRO-001";var dos=await t.CrearProductoAsync("PRO-002",75);var tres=await t.CrearProductoAsync("PRO-003",0);await t.Db.SaveChangesAsync();
+        await using var t=await TestDatabase.CreateAsync("PRO-000001");
+        await t.CrearUnidadDisponibleAsync("COMPRA-ALIAS");
+        var privado=await t.CrearProductoAsync("PRO-000002");
+        t.Db.CodigosAnterioresProducto.AddRange(
+            new(){CodigoAnterior="PRO-ANTERIOR-PUBLICO",ProductoId=t.Producto.Id,CodigoNuevo=t.Producto.CodigoInterno,Migracion="fixture"},
+            new(){CodigoAnterior="PRO-ANTERIOR-PRIVADO",ProductoId=privado.Id,CodigoNuevo=privado.CodigoInterno,Migracion="fixture"});
+        await t.Db.SaveChangesAsync();
+        var consulta=new ProductoService(t.Db);
+        Assert.Equal(t.Producto.Id,Assert.Single(await consulta.BuscarAsync("PRO-ANTERIOR-PUBLICO",limite:1)).Id);
+        var publico=Publico(t);
+        Assert.Equal(t.Producto.Id,Assert.Single(await publico.ListarAsync("PRO-ANTERIOR-PUBLICO")).Id);
+        Assert.Equal(t.Producto.Id,Assert.Single((await publico.ListarPaginaAsync("PRO-ANTERIOR-PUBLICO",tamano:1)).Items).Id);
+        Assert.Empty(await publico.ListarAsync("PRO-ANTERIOR-PRIVADO"));
+        Assert.Empty((await publico.ListarPaginaAsync("PRO-ANTERIOR-PRIVADO")).Items);
+        Assert.Equal(1,await t.Db.UnidadesInventario.CountAsync());
+    }
+    [Fact]
+    public async Task Productos_EtiquetasUnaFilaPorProductoXlsxPdf_NoMarcanImpresionNiCambianStock()
+    {
+        await using var t=await TestDatabase.CreateAsync("PRO-001");var dos=await t.CrearProductoAsync("PRO-002",75);var tres=await t.CrearProductoAsync("PRO-003",0);await t.Db.SaveChangesAsync();
         var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(false),TimeProvider.System);
-        var lote=await s.PrepararAsync([new(t.Producto.Id,2),new(dos.Id,1),new(tres.Id,4)],new(),"etiquetas");Assert.True(lote.IsSuccess,lote.ErrorMessage);Assert.Equal(7,lote.Value!.Total);
+        var lote=await s.PrepararAsync([new(t.Producto.Id,2),new(dos.Id,1),new(tres.Id,4)],new(),"etiquetas");Assert.True(lote.IsSuccess,lote.ErrorMessage);Assert.Equal(3,lote.Value!.Total);
         var excel=await s.ExportarAsync(lote.Value.Id,"xlsx");Assert.True(excel.IsSuccess,excel.ErrorMessage);
         using var zip=new ZipArchive(new MemoryStream(excel.Value!.Contenido));using var sheet=zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();var xml=XDocument.Load(sheet);XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-        Assert.Equal(9,xml.Descendants(ns+"row").Count());Assert.Empty(xml.Descendants(ns+"f"));
+        Assert.Equal(4,xml.Descendants(ns+"row").Count());Assert.Empty(xml.Descendants(ns+"f"));
         var pdf=await s.ExportarAsync(lote.Value.Id,"pdf");Assert.True(pdf.IsSuccess,pdf.ErrorMessage);Assert.Equal("%PDF-",System.Text.Encoding.ASCII.GetString(pdf.Value!.Contenido[..5]));
         Assert.Null((await s.ObtenerAsync(lote.Value.Id)).Value!.ImpresoUtc);Assert.Empty(await t.Db.UnidadesInventario.ToListAsync());
         Assert.True((await s.ConfirmarImpresionAsync(lote.Value.Id)).IsSuccess);Assert.NotNull((await s.ObtenerAsync(lote.Value.Id)).Value!.ImpresoUtc);
@@ -70,7 +89,7 @@ public sealed class ProductosOperacionesTests
     [Fact]
     public async Task Productos_EtiquetaGuidNoSeComprimeParaEncajarEn50Mm()
     {
-        await using var t=await TestDatabase.CreateAsync();t.Producto.CodigoInterno="PRO-"+Guid.NewGuid().ToString("N").ToUpperInvariant();await t.Db.SaveChangesAsync();
+        await using var t=await TestDatabase.CreateAsync("PRO-"+Guid.NewGuid().ToString("N").ToUpperInvariant());
         var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(false),TimeProvider.System);
         var l=(await s.PrepararAsync([new(t.Producto.Id,1)],new(),"guid")).Value!;
         var r=await s.ExportarAsync(l.Id,"pdf");Assert.False(r.IsSuccess);Assert.Contains("requiere al menos",r.ErrorMessage);
@@ -83,9 +102,9 @@ public sealed class ProductosOperacionesTests
         await using var t=await TestDatabase.CreateAsync();
         var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(),TimeProvider.System);
         var corto=await s.PrepararAsync([new(t.Producto.Id,1)],new(120,25,5),"perfil-bajo");
-        var pdf=await s.ExportarAsync(corto.Value!.Id,"pdf");Assert.False(pdf.IsSuccess);Assert.Contains("alto",pdf.ErrorMessage);
-        t.Producto.CodigoInterno="PRO-Á";await t.Db.SaveChangesAsync();
-        var legado=await s.PrepararAsync([new(t.Producto.Id,1)],new(120,40),"codigo-no-compatible");
+        var pdf=await s.ExportarAsync(corto.Value!.Id,"pdf");Assert.False(pdf.IsSuccess);Assert.Contains("no cabe",pdf.ErrorMessage);
+        var noCompatible=await t.CrearProductoAsync("PRO-Á");
+        var legado=await s.PrepararAsync([new(noCompatible.Id,1)],new(120,40),"codigo-no-compatible");
         pdf=await s.ExportarAsync(legado.Value!.Id,"pdf");Assert.False(pdf.IsSuccess);Assert.Contains("Code 128",pdf.ErrorMessage);
         Assert.All(await t.Db.LotesEtiquetas.ToListAsync(),x=>Assert.Null(x.ImpresoUtc));
     }

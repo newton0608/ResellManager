@@ -9,6 +9,7 @@ public sealed class ResellManagerDbContext(DbContextOptions<ResellManagerDbConte
     : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<CodigoAnteriorProducto> CodigosAnterioresProducto => Set<CodigoAnteriorProducto>();
     public DbSet<Producto> Productos => Set<Producto>();
     public DbSet<ProductoImagen> ProductoImagenes => Set<ProductoImagen>();
     public DbSet<Categoria> Categorias => Set<Categoria>();
@@ -54,6 +55,11 @@ public sealed class ResellManagerDbContext(DbContextOptions<ResellManagerDbConte
     {
         foreach (var e in ChangeTracker.Entries())
         {
+            if (e.Entity is Producto && e.State == EntityState.Modified
+                && e.Property(nameof(Producto.CodigoInterno)).IsModified)
+                throw new InvalidOperationException("El código interno asignado al producto es inmutable.");
+            if (e.Entity is CodigoAnteriorProducto && e.State is EntityState.Modified or EntityState.Deleted)
+                throw new InvalidOperationException("El mapeo de códigos anteriores es inmutable.");
             if (e.Entity is MovimientoCuenta or ComandoFinanciero or CobroVenta or DevolucionDineroCF or RecepcionDevolucionCF or CambioPrecioProducto or NotaCosto or CorreccionDetalleCosto or MigracionCostosHistoricos
                 && e.State is EntityState.Modified or EntityState.Deleted)
                 throw new InvalidOperationException("El historial financiero es inmutable.");

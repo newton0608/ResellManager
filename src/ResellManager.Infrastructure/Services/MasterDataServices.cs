@@ -300,10 +300,11 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         if (texto.Length > 0)
             consulta = consulta.Where(x => x.Nombre.ToLower().Contains(texto)
                 || x.CodigoInterno.ToLower().Contains(texto)
+                || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower().Contains(texto))
                 || (x.CodigoBarras != null && x.CodigoBarras.ToLower().Contains(texto)));
         if (categoriaId.HasValue) consulta = consulta.Where(x => x.CategoriaId == categoriaId.Value);
         var filas = consulta.Select(x => new { Producto = x, Exacta = texto.Length > 0
-            && (x.CodigoInterno.ToLower() == texto || (x.CodigoBarras != null && x.CodigoBarras.ToLower() == texto)) });
+            && (x.CodigoInterno.ToLower() == texto || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower() == texto) || (x.CodigoBarras != null && x.CodigoBarras.ToLower() == texto)) });
         if (cursor is not null)
             filas = filas.Where(x => (cursor.CoincidenciaExacta && !x.Exacta)
                 || (x.Exacta == cursor.CoincidenciaExacta
@@ -330,13 +331,16 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         CancellationToken ct = default
     )
     {
-        var x = new Producto { CodigoInterno = CodigosInternos.CrearCodigoProducto() };
+        await using var transaccion = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        var asignado = await CodigosProducto.ReservarAsync(db, ct);
+        var x = new Producto { Id = asignado.Id, CodigoInterno = asignado.Codigo };
         var error = await Validar(input, x.CodigoInterno, null, ct);
         if (error is not null)
             return ServiceResult<ProductoDto>.Failure(error);
         Apply(x, input);
         db.Productos.Add(x);
         await db.SaveChangesAsync(ct);
+        if (transaccion is not null) await transaccion.CommitAsync(ct);
         return await ObtenerPorIdAsync(x.Id, ct);
     }
 
@@ -346,6 +350,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         CancellationToken ct = default
     )
     {
+        await using var transaccion = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var x = await db.Productos.FindAsync([id], ct);
         if (x is null)
             return ServiceResult<ProductoDto>.Failure("Producto no encontrado.");
@@ -356,6 +361,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         if (errorVariante is not null) return ServiceResult<ProductoDto>.Failure(errorVariante);
         Apply(x, input);
         await db.SaveChangesAsync(ct);
+        if (transaccion is not null) await transaccion.CommitAsync(ct);
         return await ObtenerPorIdAsync(id, ct);
     }
 
@@ -385,11 +391,12 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         var productos = db.Productos.Where(x =>
             x.Nombre.ToLower().Contains(terminoMinusculas)
             || x.CodigoInterno.ToLower().Contains(terminoMinusculas)
+                || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower().Contains(terminoMinusculas))
             || (x.CodigoBarras != null && x.CodigoBarras.ToLower().Contains(terminoMinusculas))
         );
         if (categoriaId.HasValue) productos = productos.Where(x => x.CategoriaId == categoriaId.Value);
         IQueryable<Producto> ordenados = productos
-            .OrderByDescending(x => x.CodigoInterno.ToLower() == terminoMinusculas
+            .OrderByDescending(x => x.CodigoInterno.ToLower() == terminoMinusculas || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower() == terminoMinusculas)
                 || (x.CodigoBarras != null && x.CodigoBarras.ToLower() == terminoMinusculas))
             .ThenBy(x => x.Nombre).ThenBy(x => x.Id);
         if (limite.HasValue)
@@ -399,7 +406,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
 
     public async Task<ProductoDto?> ObtenerPorCodigoBarrasAsync(string codigo, CancellationToken ct = default)
     {
-        var coincidencias = await Query(db.Productos.Where(x => x.CodigoBarras == codigo || x.CodigoInterno == codigo).OrderBy(x=>x.Id)).Take(2).ToListAsync(ct);
+        var coincidencias = await Query(db.Productos.Where(x => x.CodigoBarras == codigo || x.CodigoInterno == codigo || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior == codigo)).OrderBy(x=>x.Id)).Take(2).ToListAsync(ct);
         if(coincidencias.Count>1) throw new InvalidOperationException("Código ambiguo: coincide con más de un producto. Resuelve la colisión antes de continuar.");
         return coincidencias.SingleOrDefault();
     }
@@ -410,6 +417,8 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
             return "El nombre es obligatorio.";
         if (x.PrecioSugerido < 0)
             return "El precio sugerido no puede ser negativo.";
+        if (await CodigosProducto.BarcodeOcupaIdentificadorAsync(db, x.CodigoBarras, id, ct))
+            return "El código de barras coincide con un código interno o alias de otro producto.";
         if (x.ContenidoMl is <= 0)
             return "El contenido en ml debe ser mayor que cero.";
         if (x.PesoGramos is <= 0)

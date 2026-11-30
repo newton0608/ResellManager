@@ -48,6 +48,7 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
         if (texto.Length > 0)
             productos = productos.Where(p => p.Nombre.ToLower().Contains(texto)
                 || p.CodigoInterno.ToLower().Contains(texto)
+                || db.CodigosAnterioresProducto.Any(a => a.ProductoId == p.Id && a.CodigoAnterior.ToLower().Contains(texto))
                 || (p.CodigoBarras != null && p.CodigoBarras.ToLower().Contains(texto)));
         if (categoriaId.HasValue)
             productos = productos.Where(p => p.CategoriaId == categoriaId.Value
@@ -73,6 +74,7 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
         var texto = termino?.Trim().ToLowerInvariant() ?? string.Empty;
         return await Proyectar(ProductosFiltrados(termino, categoriaId, marca)
             .OrderByDescending(p => p.CodigoInterno.ToLower() == texto
+                || db.CodigosAnterioresProducto.Any(a => a.ProductoId == p.Id && a.CodigoAnterior.ToLower() == texto)
                 || (p.CodigoBarras != null && p.CodigoBarras.ToLower() == texto))
             .ThenBy(p => p.Nombre).ThenBy(p => p.Id)).ToListAsync(ct);
     }

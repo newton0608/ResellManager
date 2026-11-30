@@ -24,6 +24,13 @@ public static class FinanzasEndpoints
             var resultado=await etiquetas.ExportarAsync(id,formato,ct);
             return resultado.IsSuccess && resultado.Value is {} archivo ? Results.File(archivo.Contenido,archivo.TipoContenido,archivo.Nombre) : Results.BadRequest(new{error=resultado.ErrorMessage});
         }).RequireAuthorization();
+        app.MapGet("/etiquetas/{id:guid}/vista/{productoId:int}.svg", async (Guid id,int productoId,IEtiquetasService etiquetas,HttpContext contexto,CancellationToken ct)=>
+        {
+            contexto.Response.Headers.CacheControl="no-store";
+            contexto.Response.Headers.XContentTypeOptions="nosniff";
+            var resultado=await etiquetas.VistaPreviaAsync(id,productoId,ct);
+            return resultado.IsSuccess && resultado.Value is {} archivo ? Results.File(archivo.Contenido,archivo.TipoContenido) : Results.BadRequest(new{error=resultado.ErrorMessage});
+        }).RequireAuthorization();
         app.MapGet("/costos/informe/{formato}",async (string formato,DateOnly desde,DateOnly hasta,DateTime? corteUtc,bool? original,ICostosService costos,HttpContext contexto,CancellationToken ct)=>
         {
             contexto.Response.Headers.CacheControl="no-store";

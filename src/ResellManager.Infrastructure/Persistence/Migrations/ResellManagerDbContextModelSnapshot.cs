@@ -410,6 +410,35 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                     b.ToTable("CobrosVenta");
                 });
 
+            modelBuilder.Entity("ResellManager.Domain.Entities.CodigoAnteriorProducto", b =>
+                {
+                    b.Property<string>("CodigoAnterior")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CodigoNuevo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Migracion")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RegistradoUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("CodigoAnterior");
+
+                    b.HasIndex("ProductoId");
+
+                    b.ToTable("CodigosAnterioresProducto", (string)null);
+                });
+
             modelBuilder.Entity("ResellManager.Domain.Entities.ComandoFinanciero", b =>
                 {
                     b.Property<string>("Clave")
@@ -1349,6 +1378,17 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Venta");
+                });
+
+            modelBuilder.Entity("ResellManager.Domain.Entities.CodigoAnteriorProducto", b =>
+                {
+                    b.HasOne("ResellManager.Domain.Entities.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Producto");
                 });
 
             modelBuilder.Entity("ResellManager.Domain.Entities.Compra", b =>
