@@ -18,8 +18,10 @@ public sealed class EtiquetasService(ResellManagerDbContext db, ICuentaOperativa
     {
         if(await acceso.ObtenerAsync(ct) is not {} actor) return ServiceResult<LoteEtiquetasDto>.Failure("Acceso requerido.");
         if(!FinanzasService.ClaveValida(clave) || productos.Count is <1 or >500
-            || productos.Any(x=>x.Copias is <1 or >1000) || productos.Select(x=>x.ProductoId).Distinct().Count()!=productos.Count)
+            || productos.Select(x=>x.ProductoId).Distinct().Count()!=productos.Count)
             return ServiceResult<LoteEtiquetasDto>.Failure("Selecciona entre 1 y 500 productos distintos.");
+        if(productos.Any(x=>x.Copias is <1 or >1000))
+            return ServiceResult<LoteEtiquetasDto>.Failure("Las copias deben ser números enteros entre 1 y 1000 por producto.");
         if(!DisenoEtiquetas.PerfilValido(perfil)) return ServiceResult<LoteEtiquetasDto>.Failure("Perfil inválido: ancho 20–200 mm, alto 25–150 mm, margen 1–5 mm y 203/300/600 dpi.");
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         // Mantiene la huella anterior para recuperar comandos ya confirmados, sin reescribir su resultado histórico.
@@ -35,11 +37,12 @@ public sealed class EtiquetasService(ResellManagerDbContext db, ICuentaOperativa
         var extras=await db.VinculosVariantes.AsNoTracking().Where(x=>ids.Contains(x.ProductoId)).ToDictionaryAsync(x=>x.ProductoId,x=>x.AtributosJson,ct);
         foreach(var p in entidades)
             if(await HayColisionAsync(p,ct)) return ServiceResult<LoteEtiquetasDto>.Failure("Código ambiguo: resuelve la colisión antes de imprimir.");
-        // Copias se admite en el contrato antiguo, pero el formato nuevo siempre contiene una fila por Producto.
-        var filas=entidades.Select(p=>new FilaEtiquetaDto(p.Id,p.Nombre,p.CodigoInterno,p.PrecioSugerido,1,AtributosEtiquetas.Describir(p,extras.GetValueOrDefault(p.Id)))).ToArray();
+        // Una fila por Producto; la cantidad se conserva en el snapshot para vincularla en NIIMBOT.
+        var copias=productos.ToDictionary(x=>x.ProductoId,x=>x.Copias);
+        var filas=entidades.Select(p=>new FilaEtiquetaDto(p.Id,p.Nombre,p.CodigoInterno,p.PrecioSugerido,copias[p.Id],AtributosEtiquetas.Describir(p,extras.GetValueOrDefault(p.Id)))).ToArray();
         var lote=new LoteEtiquetas{Id=Guid.NewGuid(),ContenidoJson=JsonSerializer.Serialize(new Datos(perfil,filas,2)),UsuarioId=actor.UsuarioId,CreadoUtc=reloj.GetUtcNow().UtcDateTime};
         db.LotesEtiquetas.Add(lote);
-        var resultado=Anotar(new(lote.Id,lote.CreadoUtc,null,perfil,filas,filas.Length,false,2),true);
+        var resultado=Anotar(new(lote.Id,lote.CreadoUtc,null,perfil,filas,filas.Sum(x=>x.Copias),false,2),true);
         db.ComandosFinancieros.Add(new(){Clave=clave,Huella=huella,Resultado=JsonSerializer.Serialize(resultado),UsuarioId=actor.UsuarioId,RegistradoUtc=lote.CreadoUtc});
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return ServiceResult<LoteEtiquetasDto>.Ok(resultado);
@@ -60,7 +63,7 @@ public sealed class EtiquetasService(ResellManagerDbContext db, ICuentaOperativa
             || p.PrecioSugerido!=x.Precio || p.Nombre!=x.Nombre || p.CodigoInterno!=x.Codigo
             || AtributosEtiquetas.Describir(p,extras.GetValueOrDefault(p.Id))!=x.Atributos);
         return ServiceResult<LoteEtiquetasDto>.Ok(Anotar(new(lote.Id,lote.CreadoUtc,lote.ImpresoUtc,datos.Perfil,datos.Filas,
-            datos.Version<2?datos.Filas.Sum(x=>x.Copias):datos.Filas.Count,desactualizado,datos.Version),medir));
+            datos.Filas.Sum(x=>x.Copias),desactualizado,datos.Version),medir));
     }
 
     private static LoteEtiquetasDto Anotar(LoteEtiquetasDto lote,bool medir) => !medir?lote:lote with
@@ -85,8 +88,8 @@ public sealed class EtiquetasService(ResellManagerDbContext db, ICuentaOperativa
         }
         if(formato=="xlsx")
         {
-            var rows=lote.Filas.Select(x=>new object?[]{x.Nombre,x.Atributos,x.Precio>0?"Q"+x.Precio.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture):"Consultar precio",x.Codigo}).ToArray();
-            return ServiceResult<ArchivoInformeDto>.Ok(InformeArchivos.ExcelEtiquetas(["Nombre","Atributos","Precio","CodigoInterno"],rows));
+            var rows=lote.Filas.Select(x=>new object?[]{x.Nombre,x.Atributos,x.Precio>0?"Q"+x.Precio.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture):"Consultar precio",x.Codigo,x.Copias}).ToArray();
+            return ServiceResult<ArchivoInformeDto>.Ok(InformeArchivos.ExcelEtiquetas(["Nombre","Atributos","Precio","CodigoInterno","Copias"],rows));
         }
         if(formato!="pdf") return ServiceResult<ArchivoInformeDto>.Failure("Formato inválido.");
         var planes=new List<DisenoEtiqueta>();

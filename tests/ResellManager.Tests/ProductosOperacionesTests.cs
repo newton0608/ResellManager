@@ -77,7 +77,7 @@ public sealed class ProductosOperacionesTests
     {
         await using var t=await TestDatabase.CreateAsync("PRO-001");var dos=await t.CrearProductoAsync("PRO-002",75);var tres=await t.CrearProductoAsync("PRO-003",0);await t.Db.SaveChangesAsync();
         var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(false),TimeProvider.System);
-        var lote=await s.PrepararAsync([new(t.Producto.Id,2),new(dos.Id,1),new(tres.Id,4)],new(),"etiquetas");Assert.True(lote.IsSuccess,lote.ErrorMessage);Assert.Equal(3,lote.Value!.Total);
+        var lote=await s.PrepararAsync([new(t.Producto.Id,2),new(dos.Id,1),new(tres.Id,4)],new(),"etiquetas");Assert.True(lote.IsSuccess,lote.ErrorMessage);Assert.Equal(7,lote.Value!.Total);
         var excel=await s.ExportarAsync(lote.Value.Id,"xlsx");Assert.True(excel.IsSuccess,excel.ErrorMessage);
         using var zip=new ZipArchive(new MemoryStream(excel.Value!.Contenido));using var sheet=zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();var xml=XDocument.Load(sheet);XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         Assert.Equal(4,xml.Descendants(ns+"row").Count());Assert.Empty(xml.Descendants(ns+"f"));

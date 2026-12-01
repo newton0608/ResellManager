@@ -12,7 +12,7 @@ namespace ResellManager.Tests;
 public sealed class EtiquetasNiimbotTests
 {
     [Fact]
-    public async Task Excel_EncabezadoPrimero_UnaFilaPorProducto_TextosExactos_SinMetadatosNiCopias()
+    public async Task Excel_EncabezadoPrimero_UnaFilaPorProducto_TextosExactos_CopiasNumericas()
     {
         await using var t=await TestDatabase.CreateAsync("PRO-000123");t.Producto.Nombre="Camisa";t.Producto.Color="Azul";t.Producto.Talla="M";t.Producto.PrecioSugerido=150;
         var sin=await t.CrearProductoAsync("PRO-000124",0);sin.Nombre="Sin atributos";
@@ -21,18 +21,59 @@ public sealed class EtiquetasNiimbotTests
         t.Db.VinculosVariantes.Add(new(){Producto=capacidad,Grupo=grupo,Firma="LAVANDA",AtributosJson="{\"Aroma\":\"Lavanda\",\"Contenido ml\":\"100 ml\",\"Color\":\"  \"}"});
         await t.Db.SaveChangesAsync();var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(false),TimeProvider.System);
         var lote=await s.PrepararAsync([new(t.Producto.Id,5),new(sin.Id,2),new(capacidad.Id,1)],new(),"niimbot");Assert.True(lote.IsSuccess,lote.ErrorMessage);
-        Assert.Equal(3,lote.Value!.Total);Assert.All(lote.Value.Filas,f=>Assert.Equal(1,f.Copias));
+        Assert.Equal(8,lote.Value!.Total);Assert.Equal(5,lote.Value.Filas.Single(x=>x.ProductoId==t.Producto.Id).Copias);
         var r=await s.ExportarAsync(lote.Value.Id,"xlsx");Assert.True(r.IsSuccess,r.ErrorMessage);
         using var zip=new ZipArchive(new MemoryStream(r.Value!.Contenido));using var hoja=zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();var doc=XDocument.Load(hoja);
         XNamespace ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-        var filas=doc.Descendants(ns+"row").Select(f=>f.Elements(ns+"c").Select(c=>c.Descendants(ns+"t").Single().Value).ToArray()).ToArray();
-        Assert.Equal(new[]{"Nombre","Atributos","Precio","CodigoInterno"},filas[0]);Assert.Equal(4,filas.Length);
-        Assert.Contains(filas,f=>f.SequenceEqual(new[]{"Camisa","Color: Azul · Talla: M","Q150.00","PRO-000123"}));
-        Assert.Contains(filas,f=>f[0]=="Sin atributos"&&f[1]==""&&f[2]=="Consultar precio"&&f[3]=="PRO-000124");
+        var filas=doc.Descendants(ns+"row").Select(f=>f.Elements(ns+"c").Select(c=>c.Descendants(ns+"t").SingleOrDefault()?.Value ?? c.Element(ns+"v")!.Value).ToArray()).ToArray();
+        Assert.Equal(new[]{"Nombre","Atributos","Precio","CodigoInterno","Copias"},filas[0]);Assert.Equal(4,filas.Length);
+        Assert.Contains(filas,f=>f.SequenceEqual(new[]{"Camisa","Color: Azul · Talla: M","Q150.00","PRO-000123","5"}));
+        Assert.Contains(filas,f=>f[0]=="Sin atributos"&&f[1]==""&&f[2]=="Consultar precio"&&f[3]=="PRO-000124"&&f[4]=="2");
         var atributos=lote.Value.Filas.Single(x=>x.ProductoId==capacidad.Id).Atributos;
         Assert.Equal("Capacidad: 100 ml · Presentación: Botella · Aroma: Lavanda",atributos);
-        Assert.Empty(doc.Descendants(ns+"f"));Assert.All(doc.Descendants(ns+"c"),c=>Assert.Equal("inlineStr",c.Attribute("t")!.Value));
+        Assert.Empty(doc.Descendants(ns+"f"));
+        var rows=doc.Descendants(ns+"row").ToArray();
+        Assert.All(rows[0].Elements(ns+"c"),c=>Assert.Equal("inlineStr",c.Attribute("t")!.Value));
+        foreach(var row in rows.Skip(1))
+        {
+            var cells=row.Elements(ns+"c").ToArray();
+            Assert.All(cells.Take(4),c=>Assert.Equal("inlineStr",c.Attribute("t")!.Value));
+            Assert.Null(cells[4].Attribute("t"));Assert.Null(cells[4].Element(ns+"is"));
+            Assert.InRange(int.Parse(cells[4].Element(ns+"v")!.Value),1,1000);
+        }
+        Assert.Equal(8,(await s.ObtenerAsync(lote.Value.Id)).Value!.Total);
+        var repetido=await s.PrepararAsync([new(t.Producto.Id,5),new(sin.Id,2),new(capacidad.Id,1)],new(),"niimbot");
+        Assert.Equal(lote.Value.Id,repetido.Value!.Id);Assert.Equal(8,repetido.Value.Total);Assert.Single(await t.Db.LotesEtiquetas.ToListAsync());
         Assert.Null((await s.ObtenerAsync(lote.Value.Id)).Value!.ImpresoUtc);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1001)]
+    [InlineData(int.MaxValue)]
+    public async Task CopiasFueraDeLimite_NoCreanLoteNiResultadoParcial(int copias)
+    {
+        await using var t=await TestDatabase.CreateAsync();
+        var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(),TimeProvider.System);
+        var r=await s.PrepararAsync([new(t.Producto.Id,copias)],new(),"copias-invalidas");
+        Assert.False(r.IsSuccess);Assert.Contains("entre 1 y 1000",r.ErrorMessage);
+        Assert.Empty(await t.Db.LotesEtiquetas.ToListAsync());Assert.Empty(await t.Db.ComandosFinancieros.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CopiasSoloAfectanCantidad_TotalMaximo_YDisenoImpresoIdentico()
+    {
+        await using var t=await TestDatabase.CreateAsync("PRO-000001");
+        var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(),TimeProvider.System);
+        var uno=(await s.PrepararAsync([new(t.Producto.Id,1)],new(),"una-copia")).Value!;
+        var mil=(await s.PrepararAsync([new(t.Producto.Id,1000)],new(),"mil-copias")).Value!;
+        Assert.Equal(1000,mil.Total);Assert.Single(mil.Filas);
+        Assert.Equal((await s.VistaPreviaAsync(uno.Id,t.Producto.Id)).Value!.Contenido,
+            (await s.VistaPreviaAsync(mil.Id,t.Producto.Id)).Value!.Contenido);
+        Assert.True((await s.ExportarAsync(mil.Id,"pdf")).IsSuccess);
+        Assert.Equal(1,(await s.ObtenerAsync(uno.Id)).Value!.Total);
+        Assert.Equal(1000,(await s.ObtenerAsync(mil.Id)).Value!.Total);
     }
 
     [Theory]
