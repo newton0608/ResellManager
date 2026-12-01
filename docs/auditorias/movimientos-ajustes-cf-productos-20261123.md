@@ -147,3 +147,59 @@ Escanear el papel nuevo, etiquetas antiguas y códigos de fabricante en iPhone c
 - `docs/modules/scanner-operativo-v2-1.md`
 - `docs/planes/movimientos-ajustes-cf-y-productos.md`
 - `package.json`
+
+## Ajuste incremental de Copias y scanner — 30/11/2026
+
+Tarea independiente sobre la base `d158aa0` de `feature/movimientos-ajustes-cf-productos`, cuya implementación anterior fue comprobada por el usuario en Preview. Código y pruebas del ajuste conservados en `f55a473`. Se implementan únicamente cantidades por producto vinculables al Excel NIIMBOT y scanner junto al buscador de Etiquetas. El usuario autorizó al terminar hacer push exclusivamente a esta misma rama. No se realiza PR, merge ni despliegue.
+
+### Reutilización y cambios
+
+| Ya existía | Ajuste realizado |
+| --- | --- |
+| `ProductoBuscador` con debounce, resultados seleccionables y `IProductoService.BuscarAsync` por nombre parcial, código actual, fabricante y alias | Se conserva su implementación y se integra con la selección del scanner. |
+| `CopiasEtiquetaInput`/`FilaEtiquetaDto.Copias`, validación backend 1–1000 y escritor Excel con tipos numéricos | Se elimina la normalización a 1, se guarda la cantidad elegida por producto y se añade el entero al Excel mediante ese mismo escritor, sin tocarlo. |
+| `BarcodeScanner` e `IConsultaProductoCodigoBarras`, con resolver local que rechaza ambigüedades | La página usa directamente ambos componentes existentes, sin nuevo lector ni biblioteca. El resultado queda seleccionado para agregar explícitamente. |
+| Lotes snapshot versión 2, idempotencia, diseño SVG/PDF 50 × 30 mm y confirmación manual | Se conserva el formato del snapshot y los lotes anteriores; el total suma copias. El PDF sigue con una página por producto y su composición permanece igual. |
+
+La selección admite 500 productos distintos como antes. Cada fila nueva inicia con una copia; se edita allí entre 1 y 1000 enteros, con total automático. Cantidades vacías, fraccionarias, cero, negativas o fuera de rango bloquean preparar. El servidor valida los límites. Cambiar una cantidad o producto del borrador retira la exportación preparada hasta volver a preparar; el snapshot anterior permanece intacto.
+
+Escanear una repetición informa que el producto ya fue agregado y permite editar su fila, sin duplicarla ni incrementar copias. Cancelar el scanner, un código inexistente o uno ambiguo conserva filas, cantidades y selección previa. El componente compartido descarta resultados tardíos tras cancelar. No se agregan altas ni búsquedas externas.
+
+Excel final: **Nombre | Atributos | Precio | CodigoInterno | Copias**, encabezados en fila 1 y una fila por producto. Se conserva orden/formato de los cuatro campos previos. Copias se escribe como entero numérico (`<v>5</v>` con tipo numérico predeterminado de XLSX), nunca como inlineStr; se vincula a la cantidad de impresiones en NIIMBOT y no a texto físico. Ejemplo de QA: tres filas con 5/3/1 copias → total 9. SVG/PDF conservan tres diseños/páginas, sin imprimir la cantidad.
+
+La revisión del diff confirma que migraciones, entidades, formato de códigos, resolver/buscador/scanner compartidos, diseñador de etiquetas, reglas financieras, inventario, ventas, costos y variantes permanecen sin modificaciones. Los archivos de `chore/agent-workflow` se verifican por huellas de status y diffs preparados/no preparados respecto al inicio; se conservan ajenos a esta tarea. Todos los datos de pruebas son sintéticos.
+
+### Validación de este ajuste
+
+- Build: 0 errores y 0 advertencias. `npm ci`, CSS generado y 140 pruebas JS correctas.
+- Área: **39 correctas, 0 fallidas y 0 omitidas**, incluidos nombre parcial/códigos/alias, scanner real del componente, repetidos, cancelación y resultado tardío, inexistente/ambiguo, cantidades predeterminadas/editables/inválidas, total, snapshot y XML Excel numérico. Una comparación SVG entre 1 y 1000 copias confirma diseño impreso idéntico.
+- Regresión completa: **1131 correctas, 0 fallidas y 0 omitidas**, en 2 min 38 s, máximo cuatro hilos xUnit y sin navegador simultáneo. Registro `regresion.trx`.
+- QA óptico compartido: 80 comprobaciones, 28 decodificaciones, cuatro anchos 320/390/768/1440, sin errores. QA markup operativo: tres pruebas .NET y 84 estados correctos.
+- `npm run qa:etiquetas`: ocho escenarios completos sobre base sintética, con cuatro búsquedas manuales, selección por cámara simulada, repeticiones por código nuevo/alias/fabricante, cancelación conservando selección, código inexistente, copias 5/3/1, cantidades inválidas, XML numérico, PDF y nueve escaneos de regresión en los tres módulos operativos. Dos unidades y una venta históricas permanecen intactas; no hay errores JS ni overflow a 390/1440 px.
+- `npm run qa:finanzas`: seis escenarios existentes correctos con saldo final preservado; se adapta únicamente su aserción del control de copias de etiquetas.
+- Revisión visual de las capturas móvil/escritorio de selección y vista previa. Chromium 141.0.7390.37 y Playwright 1.56.1, instalación externa ya disponible; cámara y confirmación de impresión simuladas sobre datos de QA.
+
+Evidencia local ignorada por Git: `.artifacts/etiquetas-copias-scanner-resultados/` (build, área, JS, QA y TRX completo), `.artifacts/etiquetas-copias-scanner-browser/1796098815056/` (XLSX numérico, PDF, capturas e informe) y `.artifacts/finanzas-productos/1796098974075/`. El arnés existente conserva comprobaciones de la base sintética/códigos como regresión; no se vuelve a implementar ni modificar su migración.
+
+La importación e impresión físicas del **archivo actualizado** con vinculación de Copias en NIIMBOT quedan pendientes del usuario. La lectura de cámara real y papel no se certifica mediante fixtures ni Preview.
+
+### Archivos de este ajuste
+
+- `CHANGELOG.md`
+- `ROADMAP.md`
+- `docs/09_Backlog.md`
+- `docs/19_V2_Pendientes.md`
+- `docs/auditorias/movimientos-ajustes-cf-productos-20261123.md`
+- `docs/modules/operaciones-financieras-y-productos.md`
+- `docs/modules/productos.md`
+- `docs/modules/requisitos-productos-catalogo-etiquetas-costos.md`
+- `docs/modules/scanner-operativo-v2-1.md`
+- `docs/planes/movimientos-ajustes-cf-y-productos.md`
+- `src/ResellManager.Infrastructure/Services/EtiquetasService.cs`
+- `src/ResellManager.Web/Components/Pages/EtiquetasPagina.razor`
+- `src/ResellManager.Web/wwwroot/css/tailwind.css`
+- `tests/ResellManager.Tests/EtiquetasNiimbotTests.cs`
+- `tests/ResellManager.Tests/EtiquetasSeleccionTests.cs`
+- `tests/ResellManager.Tests/ProductosOperacionesTests.cs`
+- `tests/etiquetas-codigos.browser.mjs`
+- `tests/finanzas-productos.browser.mjs`

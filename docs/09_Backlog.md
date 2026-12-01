@@ -6,6 +6,7 @@
 - [x] XLSX/PDF financieros, precios móviles, filtros, variantes, fichas agotadas y etiquetas por Producto.
 - [x] Costos desconocidos, migración acotada con respaldo y notas/informes originales y revisados.
 - [x] Códigos cortos por Producto, migración/alias verificables, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm (29/11/2026, solo rama).
+- [x] Mejora incremental: copias individuales editables, total automático, Copias numérica en Excel sin duplicar filas y scanner existente en Etiquetas (30/11/2026); la implementación del 29/11 citada arriba es histórica.
 - [ ] Validación física de etiquetas NIIMBOT/iPhone y lectura; despliegue autorizado de la migración de códigos con respaldo y aplicación operativa de costos históricos con alcance revisado.
 
 [Contrato de implementación y validación](modules/operaciones-financieras-y-productos.md). Las casillas de implementación no acreditan despliegue.

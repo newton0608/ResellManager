@@ -13,6 +13,8 @@ No deben duplicarse ni reemplazarse para esta tarea.
 
 **Ampliación 22/11 y actualización 29/11/2026 en rama:** el resolver local admite código interno corto, fabricante y alias de los códigos anteriores, sin duplicar productos; si hay varios productos devuelve un error controlado. Conserva el motor óptico y las reglas de selección de unidades. [Generación y migración](../15_CodigosYCanalesVenta.md). Venta Directa incorpora comprador CF/cliente y registro atómico; ver [contrato vigente](operaciones-financieras-y-productos.md). La evidencia física anterior no certifica las nuevas etiquetas.
 
+**Consumidor añadido el 30/11/2026:** `/productos/etiquetas` reutiliza `BarcodeScanner` y `IConsultaProductoCodigoBarras` sin modificar este componente, el motor ni los tres flujos operativos. Selecciona el producto para agregarlo explícitamente al lote; repetidos, cancelaciones y errores conservan filas/cantidades. Sin lookup externo ni creación de productos. [Contrato de etiquetas](operaciones-financieras-y-productos.md#etiquetas).
+
 ## Objetivo
 
 Reducir el tiempo necesario para localizar mercancía durante una venta presencial

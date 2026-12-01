@@ -8,7 +8,8 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 - Venta Directa transaccional e idempotente con Consumidor Final, datos opcionales, pagos mixtos, cambio y anulación aprobada con devolución real y clasificación de unidades.
 - Precios móviles y filtros administrativos, variantes vinculadas, fichas agotadas por enlace directo y «Consultar precio» en Virtuosa Store.
 - Códigos de Producto cortos `PRO-000001` ampliables, preferentemente por Id, con migración EF atómica, mapeo/alias inmutables y scanner compatible; conserva inventario y relaciones.
-- Etiquetas por Producto: Excel NIIMBOT con encabezados en fila 1, una fila por producto sin Copias; atributos descritos, Q0 como «Consultar precio» y vista previa/PDF compartidos 50 × 30 mm con Code 128 sin texto inferior. Valida márgenes y legibilidad antes del PDF; la impresión y lectura físicas NIIMBOT/iPhone permanecen pendientes.
+- Etiquetas por Producto: Excel NIIMBOT con encabezados en fila 1, una fila por producto con Copias numéricas enteras y cantidades editables (1–1000, total automático); atributos descritos, Q0 como «Consultar precio» y vista previa/PDF compartidos 50 × 30 mm con Code 128 sin texto inferior. Valida márgenes y legibilidad antes del PDF; la impresión y lectura físicas NIIMBOT/iPhone permanecen pendientes.
+- Etiquetas: scanner reutilizado junto al buscador manual; selección local por códigos actuales/fabricante/alias, sin duplicar filas ni incrementar copias al repetir una lectura y conservando el lote al cancelar o fallar.
 - Costos desconocidos, migración acotada con respaldo/auditoría y notas de corrección con informes originales/revisados, sin utilidad ficticia.
 
 Implementado en rama, sin release ni despliegue. [Contratos y límites](docs/modules/operaciones-financieras-y-productos.md).

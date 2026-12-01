@@ -45,7 +45,7 @@ Categoría es un maestro configurable, no un enum.
 
 ## Ampliación implementada en rama de trabajo
 
-- [Productos, Catálogo, Etiquetas y Costos](requisitos-productos-catalogo-etiquetas-costos.md): variantes vinculadas, asignación rápida de precios desde móvil, filtros avanzados, etiquetas por producto con código interno escaneable y costos desconocidos. El formato NIIMBOT vigente contiene una fila por producto, sin Copias; el PDF/vista previa usa 50 × 30 mm con validación física del perfil. No se ha desplegado esta actualización. La especificación conserva los requisitos; el contrato de implementación se enlaza arriba.
+- [Productos, Catálogo, Etiquetas y Costos](requisitos-productos-catalogo-etiquetas-costos.md): variantes vinculadas, asignación rápida de precios desde móvil, filtros avanzados, etiquetas por producto con código interno escaneable y costos desconocidos. El ajuste incremental del 30/11/2026 añade scanner local reutilizado y copias individuales editables, con total visible y una columna Copias numérica entera en Excel (una fila por producto); el PDF/vista previa usa 50 × 30 mm con validación física del perfil. No se ha desplegado esta actualización. La especificación conserva los requisitos; el contrato de implementación se enlaza arriba.
 
 ## Dónde trabajar y validar
 

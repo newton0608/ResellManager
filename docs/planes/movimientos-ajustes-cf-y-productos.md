@@ -131,6 +131,8 @@ Separar elegibilidad de listados de lectura segura de detalle e imágenes. Una U
 
 **Plan original sustituido parcialmente el 29/11/2026:** la actualización aprobada e implementada usa códigos cortos con migración/alias, una fila por producto sin selector Copias, encabezados en fila 1 y PDF/vista previa 50 × 30 mm sin texto del código. El resultado vigente para tres productos es tres filas y tres páginas válidas; la cantidad física se configura en NIIMBOT. La propuesta original que sigue se conserva como antecedente, no como aceptación pendiente. [Contrato actual](../modules/operaciones-financieras-y-productos.md#etiquetas).
 
+**Actualización incremental 30/11/2026 implementada:** se reutilizan resolver/buscador/scanner existentes; se permite editar copias por fila (inicial 1), total automático y Copias entera numérica en Excel, sin duplicar filas. Tres productos siguen siendo tres filas y tres páginas PDF; las copias se vinculan a la cantidad NIIMBOT. La base anterior fue comprobada en Preview y no se rehace la migración ni el diseño.
+
 Extender el resolver local para código interno y externo con detección de colisiones; conservar el componente scanner y sus controles de disponibilidad. La búsqueda manual y los flujos específicos de Venta Directa, Inventario y Compra seguirán disponibles.
 
 Implementar selección por Producto y cantidades de copias, vista previa, PDF a tamaño real y XLSX por lote. Cada copia usará el mismo `PRO-…` del producto en texto y Code 128; no generará identificadores de unidades. Registrar o advertir desactualización del precio impreso, sin marcar como impresión efectiva una descarga.

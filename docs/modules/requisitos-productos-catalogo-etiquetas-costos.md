@@ -2,7 +2,7 @@
 
 > **Estado:** Especificación funcional aprobada; implementación en rama de trabajo, sin despliegue. [Contratos y límites de aceptación](operaciones-financieras-y-productos.md), incluida la validación física pendiente de etiquetas/NIIMBOT.
 > **Fecha inicial:** 2026-11-11
-> **Actualización funcional:** 2026-11-29: códigos cortos con migración/alias, exportación NIIMBOT sin copias y diseño 50 × 30 mm. Conserva lo aprobado el 22/11 sobre costos, reportes y catálogo.
+> **Actualización funcional:** 2026-11-30: mejora incremental aprobada de Copias numéricas por producto en Excel y scanner existente en Etiquetas. La base de códigos cortos/migración y diseño 50 × 30 mm del 29/11 fue comprobada en Preview; no se modifica. Conserva lo aprobado sobre costos, reportes y catálogo.
 > **Áreas:** Productos, Compras, Inventario, Ventas/Reportes, Scanner, Catálogo público de Virtuosa Store y Etiquetas.
 > **Alcance:** comportamiento, criterios de aceptación y límites; los contratos técnicos se definirán tras inspeccionar el código.
 > **Control de versiones:** documentación publicada en rama de trabajo; sin merge ni despliegue.
@@ -37,7 +37,7 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 5. Si no hay precio de venta definido o es **Q0.00**, el catálogo **no muestra «Q0.00» ni apariencia de artículo gratis**: muestra **«Consultar precio»** y facilita contacto vía el WhatsApp Business existente.
 6. El enlace de WhatsApp para consultas incluirá **nombre del producto, variante si existe, código de identificación útil y URL pública**. Reutilizar configuración de contacto ya existente; no guardar número, token o credenciales en código o Markdown.
 7. Personal autorizado podrá **poner o actualizar precios desde el celular**. La otra persona podrá imprimir etiquetas en lote posteriormente, desde una computadora; **no se necesita Bluetooth para el registro remoto del precio**.
-8. Las etiquetas serán **por Producto, no por unidad física**: las copias de un producto llevan **el mismo código interno `PRO-…`**, nombre completo, atributos presentes y precio, sin identificar cada unidad de inventario. Deben funcionar aunque no exista `CodigoBarras` externo; las copias se configuran manualmente en NIIMBOT.
+8. Las etiquetas serán **por Producto, no por unidad física**: las copias de un producto llevan **el mismo código interno `PRO-…`**, nombre completo, atributos presentes y precio, sin identificar cada unidad de inventario. Deben funcionar aunque no exista `CodigoBarras` externo; las copias se configuran por producto en ResellManager y se vinculan a la cantidad de impresiones de NIIMBOT.
 9. **NIIMBOT B1 es la opción preferida provisionalmente**, no una compra confirmada. Diseñar una **exportación a Excel (.xlsx) de datos para etiquetas por lote** y un PDF a tamaño real para impresión desde computadora; la importación a la aplicación NIIMBOT, plantillas, costes y compatibilidad reales deberán comprobarse con la versión elegida. No depender exclusivamente de esa marca.
 10. En **Productos (administración)** debe haber un acceso rápido visible a **«Sin precio asignado»**; adicionalmente, un panel **«Filtros avanzados»** desplegable y **contraído por defecto** que reúna marca, modelo, presentación en ml, peso y atributos existentes aplicables. No crear campos arbitrarios solo para filtrar.
 11. La edición rápida de precios desde teléfono se hará mediante **un diálogo/modal ligero** que muestre una **fotografía principal grande** y datos del producto **solo de lectura**; el **precio de venta será el único campo editable**. Tras guardar correctamente, se cierra el diálogo y **se actualizan los resultados del filtro**: el producto recién valorado deja de aparecer bajo «Sin precio asignado», sin recargar la aplicación completa ni perder los filtros activos.
@@ -182,9 +182,9 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 
 ### 8.2 Lotes, cantidades y resultados
 
-**ETI-11.** Seleccionar varios productos; el lote nuevo y Excel contienen **una fila por producto**. Eliminar la selección de copias del flujo NIIMBOT: se configuran manualmente en su aplicación.
+**ETI-11.** Seleccionar varios productos; el lote y Excel contienen **una fila por producto**. Cantidad inicial 1, editable en cada fila antes de preparar; validar enteros entre 1 y 1000 y hasta 500 productos distintos. Mostrar total automático de etiquetas como suma de copias; valores inválidos bloquean preparar. No duplicar filas para expresar cantidades.
 
-**ETI-12.** **Decisión aprobada: etiquetas por Producto, no por unidad física.** Todas las copias de un mismo producto codifican **el mismo `PRO-…`**; el scanner identifica el producto y sigue seleccionando unidades con sus reglas existentes. La cantidad de copias se elige en NIIMBOT y no se crea trazabilidad unitaria ni un ID distinto por etiqueta.
+**ETI-12.** **Decisión aprobada: etiquetas por Producto, no por unidad física.** Todas las copias de un mismo producto codifican **el mismo `PRO-…`**; el scanner identifica el producto y sigue seleccionando unidades con sus reglas existentes. La columna numérica Copias se vincula a la cantidad de impresiones de NIIMBOT y no se imprime como texto. No se crea trazabilidad unitaria ni un ID distinto por etiqueta.
 
 **ETI-13.** Proporcionar **vista previa** con el perfil físico, productos y validaciones de maquetación antes de exportar. No imprimir texto debajo de las barras.
 
@@ -208,11 +208,15 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 
 ### 8.4 Exportación Excel para lotes NIIMBOT (compatibilidad a validar)
 
-**ETI-22.** Exportar Excel (.xlsx) para NIIMBOT con primera fila de encabezados reales `Nombre`, `Atributos`, `Precio`, `CodigoInterno`; después solo datos. Sin metadatos, fechas, observaciones iniciales ni columna Copias. No modificar otros reportes Excel.
+**ETI-22.** Exportar Excel (.xlsx) para NIIMBOT con primera fila de encabezados reales `Nombre`, `Atributos`, `Precio`, `CodigoInterno`, `Copias`; después solo datos. Copias es numérica entera; los demás campos conservan su texto exacto. Sin metadatos, fechas ni observaciones iniciales. No modificar otros reportes Excel.
 
-**ETI-23.** Exportar **una fila por producto seleccionado**, sin duplicarla por copias. Conservar el código como texto exacto para un objeto Code 128; desactivar su texto legible en NIIMBOT. Configurar las copias en esa aplicación y validar físicamente el nuevo formato con la versión real utilizada.
+**ETI-23.** Exportar **una fila por producto seleccionado**, sin duplicarla por copias. Conservar el código como texto exacto para un objeto Code 128; desactivar su texto legible en NIIMBOT. Vincular Copias al número de impresiones, sin objeto de texto físico, y validar la importación/impresión del archivo actualizado con la versión real utilizada.
 
 **ETI-24.** Mantener el **PDF a tamaño real** como alternativa independiente de la impresora; ni descargar Excel ni PDF equivale a haber impreso una etiqueta ni debe modificar existencias.
+
+**ETI-25.** En Etiquetas reutilizar `BarcodeScanner` desde el buscador. El flujo es buscar/escanear → seleccionar → agregar → editar copias → preparar/exportar. Buscar por nombre parcial y códigos actual/fabricante/alias con los servicios vigentes. El escaneo exacto selecciona un producto y no agrega automáticamente.
+
+**ETI-26.** Repetir producto no duplica fila ni incrementa copias; informar y permitir editar las existentes. Cancelar o fallar una lectura conserva lote y selección. Código inexistente o ambiguo muestra mensaje comprensible; sin búsquedas externas ni altas automáticas. El botón es accesible en móvil y no reemplaza la búsqueda manual.
 
 ## 9. F — Impresora: requisitos de compra e integración (decisión pendiente)
 
@@ -328,7 +332,7 @@ No seleccionar impresora por tener Bluetooth/Wi-Fi solamente. Evaluar:
 
 **ETI-AC-01.** Desde móvil se asigna precio a producto sin precio; la pantalla administrativa y el catálogo reflejan el valor actualizado en la siguiente consulta válida.
 
-**ETI-AC-02.** Seleccionar tres productos produce tres vistas y tres páginas PDF válidas del perfil 50 × 30 mm a 203 dpi, con nombre, atributos presentes, precio y Code 128 sin texto inferior. Probar nombres largos, productos sin atributos y bloqueo del PDF ante desbordamientos; las copias se configuran en NIIMBOT.
+**ETI-AC-02.** Seleccionar tres productos produce tres vistas y tres páginas PDF válidas del perfil 50 × 30 mm a 203 dpi, con nombre, atributos presentes, precio y Code 128 sin texto inferior. Probar nombres largos, productos sin atributos y bloqueo del PDF ante desbordamientos. La mejora incremental permite configurar copias por producto en el lote sin alterar el diseño ni expandir las páginas PDF.
 
 **ETI-AC-03.** Producto sin código de fabricante imprime el código interno corto como Code 128. El código nuevo, el anterior mediante alias y el del fabricante resuelven al mismo Id en Venta Directa, Inventario y Nueva Compra, sin duplicar inventario ni vender automáticamente; una coincidencia entre varios productos produce error controlado.
 
@@ -338,7 +342,7 @@ No seleccionar impresora por tener Bluetooth/Wi-Fi solamente. Evaluar:
 
 **ETI-AC-06.** La impresión es legible con papel real, dimensiones exactas, escaneo en iPhone (incluido el navegador usado para el scanner) y, si procede, lector físico.
 
-**ETI-AC-07.** Tres productos generan Excel con encabezados reales en fila 1 y **tres filas de datos**, sin metadatos ni Copias. Código interno como texto exacto, precio positivo `Q150.00` y Q0/ausente «Consultar precio». El PDF válido conserva tres páginas; la importación e impresión físicas del nuevo formato en NIIMBOT quedan pendientes de aceptación.
+**ETI-AC-07.** Tres productos generan Excel con encabezados reales en fila 1 y **tres filas de datos**, sin metadatos, con Copias numéricas (por ejemplo 5/3/1, total 9). Código interno como texto exacto, precio positivo `Q150.00` y Q0/ausente «Consultar precio». El PDF válido conserva tres páginas; la importación e impresión físicas del nuevo formato en NIIMBOT quedan pendientes de aceptación.
 
 **COS-AC-01.** Se registra una unidad de las cajas recientes sin documento que confirme su costo, queda «Costo no registrado» y se puede fotografiar, poner precio de venta y gestionar inventario sin inventar Q0.00.
 
