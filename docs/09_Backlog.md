@@ -3,6 +3,7 @@
 ## Ampliación financiera y de productos
 
 - [x] Implementación en rama de apertura única, ajustes/reversiones, CF, pagos mixtos y anulaciones con efectos auditados.
+- [x] 02/12/2026: UX de apertura con buscador compartido por nombre/teléfono, identidad real sin recaptura, modo cliente nuevo y limpieza de captura conservando el borrador; controles, CSV y paginación adaptables. [Validación y QA responsive pendiente por límites del entorno](auditorias/movimientos-ajustes-cf-productos-20261123.md#ux-de-apertura-de-cartera--02122026-guatemala).
 - [x] 02/12/2026: retirada la autorización administrativa temporal de apertura, ajustes/reversiones, anulación CF y sus exportaciones; acceso con cualquier cuenta Identity autenticada, preservando auditoría y validaciones. Costos conserva su autorización.
 - [x] XLSX/PDF financieros, precios móviles, filtros, variantes, fichas agotadas y etiquetas por Producto.
 - [x] Costos desconocidos, migración acotada con respaldo y notas/informes originales y revisados.

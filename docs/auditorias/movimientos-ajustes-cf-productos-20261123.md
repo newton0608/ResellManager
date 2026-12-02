@@ -222,3 +222,42 @@ Validación de esta actualización:
 - No se modificaron estilos ni assets generados. Las cuentas y bases usadas por las pruebas son sintéticas. No se hizo push, merge ni despliegue. El worktree no permite escribir los metadatos Git externos: los cambios quedan sin commit local.
 
 Evidencia local ignorada por Git: `.artifacts/autorizacion-20261202/` conserva compilación final, aborto estándar de VSTest, resultados del área y regresión xUnit, pruebas JS, intento de QA y código del ejecutor temporal. Diff completo, enlaces locales de los documentos afectados y `git diff --check` revisados.
+
+## UX de apertura de cartera — 02/12/2026, Guatemala
+
+Cambios sobre `a1c4fe49751fe165735cfbd1a9b0e3dcd063264a`, en la misma rama `feature/movimientos-ajustes-cf-productos`, inicialmente limpia. Las referencias locales de main/develop coinciden en `687dd2a85db6d49a4e89e64727adcd271fa409cf`, con 18 commits adicionales en la rama. `git fetch origin` quedó bloqueado al escribir `FETCH_HEAD` en los metadatos externos de solo lectura del worktree; no se verificó la base remota actual. No se creó commit ni se hizo push, merge o despliegue.
+
+La captura de `/clientes/apertura` reutiliza `ClienteBuscador`, envía la identidad real de la selección y separa el modo cliente nuevo. Incluye limpieza de selección/captura sin borrar el borrador. Se ajustaron mínimos de ancho, columnas, archivo, salto de líneas de la plantilla/textos y paginación. El ajuste de `box-sizing` de botones, incluidos los resultados del buscador, está aislado a esta página; no se ocultó contenido mediante overflow global. [Contrato vigente](../modules/operaciones-financieras-y-productos.md#apertura-de-cartera).
+
+Validación técnica de esta actualización:
+
+- `npm ci` y `npm run css:build`: correctos; CSS generado conservado, sin edición manual ni nuevas dependencias.
+- `dotnet build ResellManager.sln -m:1 -nr:false`: correcto, **0 advertencias y 0 errores**, incluidos los tres casos nuevos `AperturaCarteraUiTests`. El intento inicial con paralelismo predeterminado terminó sin diagnóstico útil; la ejecución con un proceso completó la compilación.
+- `npm run test:js`: **8 archivos correctos**, 0 fallidos/omitidos. `node --check tests/finanzas-productos.browser.mjs`: correcto.
+- Pruebas .NET del área (apertura UI, finanzas, buscadores, clientes, autenticación y concurrencia): **bloqueadas, ningún caso ejecutado**. VSTest aborta con `SocketException (13): Permission denied` al crear su comunicación local. La invocación se repitió sobre los binarios finales con el mismo bloqueo; no se usó otro ejecutor ni se intentaron soluciones complejas. La regresión completa queda sin ejecutar en esta actualización. Los resultados de las secciones anteriores son evidencia histórica.
+- `npm run qa:finanzas`, usando el módulo Playwright externo ya disponible: **bloqueado antes de arrancar aplicación o navegador**, por `listen EPERM: operation not permitted 127.0.0.1`. El arnés ahora propaga el error de reserva de puerto, en lugar de terminar con un await pendiente. No hay capturas nuevas ni certificación visual/responsive o de teclado de este cambio.
+- Diff completo, referencias al comportamiento anterior, enlaces locales y `git diff --check`: revisados. No se modificaron servicios financieros, contratos, autenticación, modelos ni migraciones.
+
+El QA financiero actualizado usa únicamente cuentas, SQLite y archivos sintéticos. Queda pendiente ejecutarlo desde una terminal normal con puertos locales y Chromium disponibles. El recorrido preparado comprueba:
+
+- [ ] Buscar por nombre y teléfono, seleccionar con Tab/Enter sin ID ni campos personales manuales, cerrar resultados con Escape e invalidar la selección al editar la búsqueda.
+- [ ] Limpiar/cambiar selección conservando deuda/observación y reiniciar la captura tras agregar; limpiar captura sin perder el borrador ni sus totales.
+- [ ] Cliente nuevo con nombres/apellidos largos, captura manual y recarga del borrador sin alta anticipada; quitar una fila y confirmar el alta únicamente al cierre.
+- [ ] Plantilla abierta, búsqueda/resultados, selección, cliente nuevo, archivo con nombre largo, CSV de 51 filas, ambas páginas, error de importación conservando el borrador y apertura confirmada: capturas y límites de controles/documento a **320/390/1440 px**, sin ocultación de overflow.
+- [ ] Conservar autenticación real, saldo de Q1,250 del cliente original, apertura global/corte, XLSX/PDF y el resto del recorrido financiero existente. El lote final suma Q1,275 al incluir Q25 del cliente nuevo; las filas Q0 no crean clientes.
+
+Comandos para completar la validación pendiente fuera del aislamiento, sobre la compilación final:
+
+```bash
+dotnet test ResellManager.sln --no-build --filter 'FullyQualifiedName~AperturaCarteraUiTests|FullyQualifiedName~FinanzasTests|FullyQualifiedName~BuscadoresContextualesTests|FullyQualifiedName~ClienteModuloTests|FullyQualifiedName~AutenticacionIntegracionTests|FullyQualifiedName~ConcurrenciaOperacionTests'
+SCANNER_PLAYWRIGHT_MODULE=/tmp/resellmanager-etiquetas-browser/node_modules/playwright/index.mjs npm run qa:finanzas
+```
+
+Evidencia local ignorada por Git: `.artifacts/apertura-ux-20261202/` conserva los logs de compilación, JavaScript, VSTest bloqueado y QA bloqueado. Los tres casos nuevos verifican identidad real frente a datos manuales antiguos, limpieza/cambio sin perder filas y recuperación de borrador CSV con cliente nuevo, pero **solo se acredita su compilación** hasta ejecutar VSTest fuera del aislamiento.
+
+### Revalidación desde terminal normal — 02/12/2026
+
+- VSTest del área, sobre los binarios finales: **60 correctas, 0 fallidas, 0 omitidas**, incluidas las tres pruebas nuevas de apertura. La limitación de sockets del entorno aislado no se reprodujo desde la terminal normal.
+- QA financiero completo en circuito Blazor real y base sintética: **9 escenarios correctos, 0 errores**. Se verificaron búsqueda por nombre/teléfono, navegación por teclado, selección sin recapturar identidad, nuevo cliente, limpieza, borrador, CSV, paginación, confirmación global, ajustes/reversiones, CF, exportaciones, costos y etiquetas. El control de límites del documento y de los elementos pasó a 320/390/1440 px; se conservaron 24 capturas de apertura. No implica prueba física en iPhone ni de impresión.
+- Playwright 1.56.1 no admite instalar Chromium en Ubuntu 26.04; se reutilizó Chrome for Testing 155.0.8059.79 ya disponible, mediante una ruta temporal de navegador. Se fijó la cultura en-US solo para la ejecución del QA porque las aserciones monetarias existentes esperan coma de miles/punto decimal. Se ajustaron los nombres sintéticos de la prueba a los 100 caracteres que admite el formulario. No se modificó la cultura ni la lógica de producción.
+- Evidencia local: `.artifacts/apertura-ux-20261202/terminal-tests.log`, `terminal-browser-final.log` y `.artifacts/finanzas-productos/1796235403459/report.json` y capturas. Los bloqueos de la sección anterior corresponden al aislamiento de Codex y quedan superados para estas pruebas de área y navegador. No se ejecutó nuevamente toda la suite .NET en esta revisión. Sin commit, push ni despliegue.

@@ -10,7 +10,7 @@ const {chromium}=await import(modulePath?pathToFileURL(modulePath).href:'playwri
 const {expect}=await import(modulePath?new URL('test.mjs',pathToFileURL(modulePath)).href:'playwright/test');
 const root=fileURLToPath(new URL('../',import.meta.url));
 const artifacts=resolve(root,'.artifacts/finanzas-productos',String(Date.now()));await mkdir(artifacts,{recursive:true});
-const reservation=createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));const port=reservation.address().port;await new Promise(r=>reservation.close(r));
+const reservation=createServer();await new Promise((r,reject)=>{reservation.once('error',reject);reservation.listen(0,'127.0.0.1',r);});const port=reservation.address().port;await new Promise(r=>reservation.close(r));
 const address=`http://127.0.0.1:${port}`,db=resolve(artifacts,'qa.db');
 let app,browser,page,log='';const checks=[],errors=[];
 async function start(admin){
@@ -28,6 +28,69 @@ async function open(path){await page.goto(address+path);await page.waitForLoadSt
 async function fill(id,value){await page.locator('#'+id).fill(value);await page.locator('#'+id).blur();}
 async function field(label,value,scope=page){await scope.getByLabel(label,{exact:true}).fill(value);await scope.getByLabel(label,{exact:true}).blur();}
 async function views(name){for(const width of [390,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name}: overflow ${width}`);await page.screenshot({path:resolve(artifacts,`${name}-${width}.png`),fullPage:true});}await page.setViewportSize({width:390,height:1000});}
+async function aperturaViews(name){
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:1000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name}: overflow ${width}`);
+  const outside=await page.locator('.apertura-cartera').evaluate(root=>Array.from(root.querySelectorAll('section,label,details,pre,input,button,a,nav,li,p')).filter(el=>{
+   const r=el.getBoundingClientRect();return r.width>0&&(r.left<0||r.right>innerWidth+1);
+  }).map(el=>el.outerHTML.slice(0,250)));
+  assert.deepEqual(outside,[],`${name}: controles fuera del viewport ${width}`);
+  assert.ok(await page.locator('.apertura-cartera').evaluate(el=>!['hidden','clip'].includes(getComputedStyle(el).overflowX)));
+  await page.screenshot({path:resolve(artifacts,`${name}-${width}.png`),fullPage:true});
+ }
+ await page.setViewportSize({width:390,height:1000});
+}
+async function aperturaQa(){
+ await open('/clientes/apertura');
+ const add=page.getByRole('button',{name:'Agregar a vista previa',exact:true});
+ const picker=page.locator('#apertura-cliente');
+ await expect(add).toBeDisabled();
+ await page.getByText('Plantilla CSV',{exact:true}).click();await aperturaViews('apertura-plantilla');
+ await picker.fill('Ana QA');
+ const result=page.getByRole('button',{name:/Ana QA.*55551234/});await expect(result).toBeVisible();
+ await aperturaViews('apertura-busqueda');
+ await picker.press('Tab');await expect(result).toBeFocused();await page.keyboard.press('Enter');
+ await expect(page.locator('#apertura-cliente-estado')).toContainText('Seleccionado: Ana QA');
+ await expect(page.getByLabel('Nombre',{exact:true})).toHaveCount(0);
+ await field('Deuda Q','1250');await field('Observación','ObservacionSintetica'.repeat(26));
+ await page.getByRole('button',{name:'Limpiar selección',exact:true}).click();await expect(add).toBeDisabled();
+ await expect(page.getByLabel('Deuda Q',{exact:true})).toHaveValue('1250');
+ await picker.fill('55551234');await expect(result).toBeVisible();await result.click();
+ // Editar la búsqueda invalida la selección anterior; Escape cierra resultados.
+ await picker.fill('Ana');await expect(add).toBeDisabled();await expect(result).toBeVisible();
+ await picker.press('Escape');await expect(result).toHaveCount(0);
+ await picker.fill('Ana QA');await result.click();await aperturaViews('apertura-seleccion');
+ await add.click();await expect(page.getByText('Total de cartera: Q 1,250.00')).toBeVisible();
+ await expect(picker).toHaveValue('');await expect(add).toBeDisabled();
+ await page.getByRole('radio',{name:'Cliente nuevo',exact:true}).check();
+ const nombre='ClienteNuevoSintetico'.repeat(5).slice(0,100),apellido='ApellidoSintetico'.repeat(6).slice(0,100);
+ await field('Nombre',nombre);await field('Apellido',apellido);await field('Teléfono obligatorio','55550004');await field('Deuda Q','25');
+ await aperturaViews('apertura-cliente-nuevo');await add.click();await expect(page.getByText('Total de cartera: Q 1,275.00')).toBeVisible();
+ await open('/clientes/apertura');await expect(page.locator('.apertura-cartera li')).toHaveCount(2);
+ await expect(page.getByText(nombre+' '+apellido,{exact:false})).toBeVisible();
+ await field('Deuda Q','99');await picker.fill('Ana QA');await result.click();
+ await page.getByRole('button',{name:'Limpiar captura',exact:true}).click();
+ await expect(picker).toHaveValue('');await expect(page.getByLabel('Deuda Q',{exact:true})).toHaveValue('0');
+ await expect(page.locator('.apertura-cartera li')).toHaveCount(2);await expect(page.getByText('Total de cartera: Q 1,275.00')).toBeVisible();
+ await page.locator('.apertura-cartera li').filter({hasText:nombre}).getByRole('button',{name:'Quitar fila',exact:true}).click();
+ await expect(page.locator('.apertura-cartera li')).toHaveCount(1);await expect(page.getByText('Total de cartera: Q 1,250.00')).toBeVisible();
+ // Reemplazo CSV con más de una página, textos largos y archivo de nombre largo.
+ const csvFile=page.getByLabel('Cargar CSV',{exact:true});
+ const csv=['clienteId,telefono,nombre,apellido,deuda,observacion','1,55551234,Ana QA,,1250.00,Existente',`,55550004,${nombre},${apellido},25.00,Nuevo`,
+  ...Array.from({length:49},(_,i)=>`,${55560000+i},${'NombreLargo'.repeat(9)},,0.00,${'TextoLargo'.repeat(50)}`)].join('\n');
+ await csvFile.setInputFiles({name:'cartera-sintetica-'+ 'nombre-largo-'.repeat(12)+'.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await expect(page.locator('.apertura-cartera li')).toHaveCount(50);await aperturaViews('apertura-csv-pagina-1');
+ await page.getByRole('button',{name:'Filas siguientes',exact:true}).click();await expect(page.locator('.apertura-cartera li')).toHaveCount(1);await aperturaViews('apertura-csv-pagina-2');
+ await page.getByRole('button',{name:'Filas anteriores',exact:true}).click();
+ await expect(page.locator('.apertura-cartera li')).toHaveCount(50);
+ // CSV inválido conserva el borrador persistido y presenta el error sin desbordar.
+ await csvFile.setInputFiles({name:'invalido.csv',mimeType:'text/csv',buffer:Buffer.from('encabezado-invalido')});
+ await expect(page.getByRole('alert')).toContainText('Usa la plantilla CSV');await aperturaViews('apertura-error-csv');
+ await open('/clientes/apertura');await expect(page.getByText('Total de cartera: Q 1,275.00')).toBeVisible();
+ passed('Apertura: nombre/teléfono y teclado, selección real sin ID, nuevo manual, reset, borrador/CSV y paginación sin overflow a 320/390/1440 px');
+ return {nombre,apellido};
+}
 function passed(name){checks.push(name);console.log(name);}
 async function scan(cantidad){
  await page.getByRole('button',{name:'Escanear código de barras con la cámara'}).first().click();
@@ -54,8 +117,11 @@ try{
  await views('precio-movil');await page.getByRole('button',{name:'Guardar precio',exact:true}).click();await expect(page.locator('dialog[open]')).toHaveCount(0);await expect(page.getByRole('button',{name:'Asignar precio',exact:true})).toHaveCount(0);await expect(page.getByLabel('Sin precio asignado',{exact:true})).toBeChecked();passed('Filtro backend y diálogo de precio conservan contexto y retiran el producto valorado');
  await open('/compras/nueva');await page.locator('#compra-origen').selectOption('CompraLocal');await fill('compra-proveedor','Proveedor financiero QA');await page.getByRole('button',{name:'Proveedor financiero QA',exact:true}).click();
  await fill('producto-compra-1','Producto financiero QA');await page.getByRole('button',{name:/Producto financiero QA/}).click();await fill('cantidad-compra-1','5');await page.getByLabel('Costo conocido',{exact:true}).uncheck();await page.getByRole('button',{name:'Revisar compra',exact:true}).click();await page.getByRole('button',{name:'Confirmar compra',exact:true}).click();await expect(page).toHaveURL(/\/compras\/\d+/);
- await open('/clientes/apertura');await field('Cliente ID existente (opcional)','1');await field('Nombre','Ana QA');await field('Teléfono obligatorio','55551234');await field('Deuda Q','1250');await page.getByRole('button',{name:'Agregar a vista previa',exact:true}).click();await expect(page.getByText('Total de cartera: Q 1,250.00')).toBeVisible();await views('apertura-previa');
+ const nuevoApertura=await aperturaQa();
  await page.getByLabel('He revisado la cartera completa.',{exact:false}).check();await page.getByRole('button',{name:'Confirmar apertura global',exact:true}).click();await expect(page.getByRole('heading',{name:'Apertura confirmada y cerrada'})).toBeVisible();
+ await aperturaViews('apertura-confirmada');
+ const clientesApertura=JSON.parse(execFileSync('python3',['-c','import sqlite3,sys,json; print(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT Nombres,Apellidos,Telefono FROM Clientes ORDER BY Id").fetchall()))',db],{encoding:'utf8'}));
+ assert.deepEqual(clientesApertura,[['Ana QA',null,'55551234'],[nuevoApertura.nombre,nuevoApertura.apellido,'55550004']]);
  for(const ext of ['xlsx','pdf']){const r=await context.request.get(address+'/informes/apertura/'+ext);assert.equal(r.status(),200);assert.ok((await r.body()).length>100);}
  passed('Apertura global con corte automático y exportaciones reales XLSX/PDF');
  await open('/movimientos?cliente=1');await expect(page.getByText('Saldo actual global: Q 1,250.00')).toBeVisible();await views('movimientos');

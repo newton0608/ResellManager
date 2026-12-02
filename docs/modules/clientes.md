@@ -7,6 +7,11 @@
 Identity que inicia sesión. Nombres y teléfono son obligatorios. El módulo ofrece
 alta, edición, búsqueda por nombre/teléfono, listado y detalle con saldo/actividad.
 
+La [apertura de cartera](operaciones-financieras-y-productos.md#apertura-de-cartera)
+reutiliza esa búsqueda para seleccionar un cliente existente sin recapturar su
+identidad, y ofrece un modo de cliente nuevo con captura manual. Conserva el
+borrador global y la importación CSV; el alta y los saldos se aplican al confirmar.
+
 ## Contratos y límites
 
 - El saldo es global; las reglas financieras canónicas están en
