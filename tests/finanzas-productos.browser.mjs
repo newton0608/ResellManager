@@ -27,7 +27,16 @@ async function stop(){if(app&&app.exitCode===null){app.kill();await new Promise(
 async function open(path){await page.goto(address+path);await page.waitForLoadState('networkidle');}
 async function fill(id,value){await page.locator('#'+id).fill(value);await page.locator('#'+id).blur();}
 async function field(label,value,scope=page){await scope.getByLabel(label,{exact:true}).fill(value);await scope.getByLabel(label,{exact:true}).blur();}
-async function views(name){for(const width of [390,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name}: overflow ${width}`);await page.screenshot({path:resolve(artifacts,`${name}-${width}.png`),fullPage:true});}await page.setViewportSize({width:390,height:1000});}
+async function views(name){
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name}: overflow ${width}`);
+  if(name.startsWith('reversion-')&&await page.locator('dialog[open]').count())assert.ok(await page.locator('dialog[open]').evaluate(e=>{
+   const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth;
+  }),`${name}: límites del diálogo ${width}`);
+  await page.screenshot({path:resolve(artifacts,`${name}-${width}.png`),fullPage:true});
+ }
+ await page.setViewportSize({width:390,height:1000});
+}
 async function aperturaViews(name){
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:1000});
@@ -126,7 +135,36 @@ try{
  passed('Apertura global con corte automático y exportaciones reales XLSX/PDF');
  await open('/movimientos?cliente=1');await expect(page.getByText('Saldo actual global: Q 1,250.00')).toBeVisible();await views('movimientos');
  const ajuste=page.locator('section').filter({has:page.getByRole('heading',{name:'Crear ajuste',exact:true})});await field('Importe con signo en Q','-50',ajuste);await field('Motivo obligatorio','Corrección sintética',ajuste);await ajuste.getByRole('button',{name:'Revisar ajuste',exact:true}).click();await ajuste.getByRole('button',{name:'Confirmar operación',exact:true}).click();await expect(page.getByText('Saldo actual global: Q 1,200.00')).toBeVisible();passed('Ajuste revisado y confirmado en backend mantiene el saldo global');
- await page.getByRole('button',{name:'Revertir ajuste',exact:true}).click();await field('Motivo obligatorio','Reversión sintética');await page.getByRole('button',{name:'Revisar ajuste',exact:true}).click();await page.getByRole('button',{name:'Confirmar operación',exact:true}).click();await expect(page.getByText('Saldo actual global: Q 1,250.00')).toBeVisible();
+ // Diálogo independiente: cancelación, foco, motivo obligatorio y borrador intacto.
+ await field('Importe con signo en Q','7',ajuste);await field('Motivo obligatorio','Borrador conservado',ajuste);
+ const revertir=page.getByRole('button',{name:'Revertir ajuste',exact:true});
+ await revertir.click();const dialog=page.getByRole('dialog',{name:'Revertir ajuste',exact:true});await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Cancelar',exact:true})).toBeFocused();
+ await expect(dialog).toContainText('Importe inverso fijo: Q 50.00');
+ await dialog.getByRole('button',{name:'Revisar reversión',exact:true}).click();await expect(dialog.getByRole('alert')).toHaveText('Introduce un motivo.');
+ await views('reversion-motivo-error');await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await expect(dialog).toHaveCount(0);await expect(revertir).toBeFocused();await expect(ajuste.getByLabel('Importe con signo en Q',{exact:true})).toHaveValue('7');
+ await expect(ajuste.getByLabel('Motivo obligatorio',{exact:true})).toHaveValue('Borrador conservado');
+ await page.locator('form select').filter({has:page.getByRole('option',{name:'Todos',exact:true})}).selectOption('Ajuste');await page.getByRole('button',{name:'Consultar',exact:true}).click();
+ await revertir.click();await field('Motivo obligatorio','Reversión sintética',dialog);await dialog.getByRole('button',{name:'Revisar reversión',exact:true}).click();
+ await expect(dialog).toContainText('Saldo anterior');await expect(dialog).toContainText('1,200.00');await expect(dialog).toContainText('1,250.00');
+ await views('reversion-revision');await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+ await expect(page.getByText('Saldo actual global: Q 1,200.00')).toBeVisible();
+ // La revisión queda obsoleta cuando otro circuito aplica la misma reversión.
+ await revertir.click();await field('Motivo obligatorio','Reversión desde primer circuito',dialog);await dialog.getByRole('button',{name:'Revisar reversión',exact:true}).click();
+ const otra=await context.newPage();await otra.goto(address+'/movimientos?cliente=1');await otra.waitForLoadState('networkidle');
+ await otra.getByRole('button',{name:'Revertir ajuste',exact:true}).click();const otroDialogo=otra.getByRole('dialog',{name:'Revertir ajuste',exact:true});
+ await field('Motivo obligatorio','Reversión desde segundo circuito',otroDialogo);await otroDialogo.getByRole('button',{name:'Revisar reversión',exact:true}).click();
+ await otroDialogo.getByRole('button',{name:'Confirmar reversión',exact:true}).click();await expect(otroDialogo).toHaveCount(0);
+ await expect(otra.getByRole('status').filter({hasText:'Reversión aplicada'})).toBeVisible();
+ const principal=page;page=otra;await views('reversion-exito');page=principal;await otra.close();
+ await dialog.getByRole('button',{name:'Confirmar reversión',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('ya fue revertido');
+ await expect(dialog.getByLabel('Motivo obligatorio',{exact:true})).toHaveValue('Reversión desde primer circuito');await views('reversion-error-backend');
+ await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();await page.getByRole('button',{name:'Consultar',exact:true}).click();
+ await expect(page.getByText('Saldo actual global: Q 1,250.00')).toBeVisible();await expect(page.locator('form select').filter({has:page.getByRole('option',{name:'Todos',exact:true})})).toHaveValue('Ajuste');
+ await expect(page.getByRole('button',{name:'Ajuste revertido',exact:true})).toBeDisabled();
+ await expect(ajuste.getByLabel('Motivo obligatorio',{exact:true})).toHaveValue('Borrador conservado');
+ passed('Reversión modal 320/390/1440: cancelar/Escape, foco, motivo, revisión, éxito en segundo circuito, error backend conservado y bloqueo de segunda reversión');
  await field('Importe con signo en Q','-50');await field('Motivo obligatorio','Ajuste posterior a reversión');await page.getByRole('button',{name:'Revisar ajuste',exact:true}).click();await page.getByRole('button',{name:'Confirmar operación',exact:true}).click();await expect(page.getByText('Saldo actual global: Q 1,200.00')).toBeVisible();passed('Reversión accesible sin concesión administrativa conserva original y saldo');
  await open('/ventas/nueva?modo=directa');await expect(page.getByRole('radio',{name:'Consumidor Final (CF)',exact:true})).toBeChecked();await scan(2);await field('Nombre opcional','Comprador ocasional');
  await field('Importe aplicado Q','200');await field('Importe entregado Q','250');await page.getByRole('button',{name:'Revisar venta',exact:true}).click();await expect(page.locator('dialog[open]')).toContainText('Cambio: Q 50.00');await views('cf-revision');await page.getByRole('button',{name:'Confirmar venta',exact:true}).click();await expect(page).toHaveURL(/\/ventas\/\d+$/);await expect(page.getByRole('heading',{name:'Consumidor Final',exact:true})).toBeVisible();
@@ -147,6 +185,42 @@ try{
  await open('/productos/etiquetas');await fill('producto-etiqueta','Producto financiero QA');await page.getByRole('button',{name:/Producto financiero QA/}).click();await page.getByRole('button',{name:'Agregar al lote',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'Copias de Producto financiero QA',exact:true})).toHaveValue('1');await page.getByRole('button',{name:'Preparar y revisar etiquetas',exact:true}).click();await expect(page.getByRole('link',{name:'Descargar PDF',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Exportar Excel para NIIMBOT',exact:true})).toBeVisible();await expect(page.getByText('Impresión física sin confirmar.',{exact:true})).toBeVisible();await views('etiquetas');passed('Etiquetas 50 × 30 mm con código corto, una fila por producto y confirmación física manual');
  const prod=execFileSync('python3',['-c','import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT Id FROM Productos").fetchone()[0])',db],{encoding:'utf8'}).trim();
  await open('/catalogo/'+prod);await expect(page.getByRole('heading',{name:'Producto financiero QA',exact:true})).toBeVisible();await views('catalogo-publico');
+ // Respuestas públicas sintéticas; las pruebas HTTP .NET certifican elegibilidad real y campos.
+ const opciones=[
+  {productoId:9001,nombre:'Variante M',atributos:'LEGADO NO USAR',disponible:true,precioPublico:50,tieneImagenPrincipal:true,atributosEstructurados:{Talla:'M',Color:'Borgoña',Presentación:'Unidad',Tejido:'Lino'}},
+  {productoId:9002,nombre:'Variante L',atributos:'LEGADO NO USAR',disponible:true,precioPublico:0,tieneImagenPrincipal:false,atributosEstructurados:{Talla:'L',Color:'Azul',Presentación:'Unidad',Tejido:'Lino'}},
+  {productoId:9003,nombre:'Variante XL',atributos:'LEGADO NO USAR',disponible:false,precioPublico:75,tieneImagenPrincipal:true,atributosEstructurados:{Talla:'XL',Color:'Borgoña',Presentación:'Unidad',Tejido:'Algodón'}},
+  {productoId:9004,nombre:'Variante XXL',atributos:'LEGADO NO USAR',disponible:false,precioPublico:0,tieneImagenPrincipal:false,atributosEstructurados:{Talla:'XXL',Color:'Azul',Presentación:'Unidad',Tejido:'Algodón'}}
+ ];
+ await context.route(/\/api\/catalogo\/productos\/900/,async route=>{
+  const path=new URL(route.request().url()).pathname;const id=Number(path.split('/')[4]);const v=opciones.find(x=>x.productoId===id);
+  if(path.endsWith('/imagen'))return route.fulfill({contentType:'image/png',body:Buffer.from(png,'base64')});
+  if(id===9005)return route.fulfill({json:{id,nombre:'Única opción',categoriaId:1,categoria:'QA',precioPublico:10,disponible:true,tieneImagenPrincipal:false,variantes:[opciones[0]]}});
+  if(!v)return route.fulfill({status:404});
+  return route.fulfill({json:{id,nombre:v.nombre,categoriaId:1,categoria:'QA',precioPublico:v.precioPublico,disponible:v.disponible,tieneImagenPrincipal:v.tieneImagenPrincipal,variantes:opciones}});
+ });
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:1000});await open('/catalogo/9001');
+  const selector=page.getByRole('navigation',{name:'Variantes del producto',exact:true});await expect(selector).toBeVisible();
+  await expect(selector.locator('.store-variant')).toHaveCount(4);await expect(selector.locator('[aria-current="page"]')).toHaveAttribute('href','/catalogo/9001');
+  await expect(selector).not.toContainText('Presentación');await expect(selector).not.toContainText('Unidad');await expect(selector).not.toContainText('LEGADO');
+  for(const texto of ['Talla: M','Color: Borgoña','Tejido: Algodón','Consultar precio','Q 75.00'])await expect(selector).toContainText(texto);
+  await expect(selector.locator('.store-variant img')).toHaveCount(2);await expect(selector.locator('.store-image-placeholder')).toHaveCount(2);
+  await expect(selector.locator('a')).toHaveCount(2);await expect(selector.locator('[aria-disabled="true"] .store-variant-soldout')).toHaveCount(2);
+  assert.ok(await selector.evaluate(e=>e.scrollWidth>e.clientWidth),'Selector permite desplazamiento horizontal');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Sin overflow '+width);
+  await selector.scrollIntoViewIfNeeded();await page.screenshot({path:resolve(artifacts,`variantes-${width}.png`),fullPage:true});
+  await selector.locator('a[href="/catalogo/9002"]').click();await expect(page).toHaveURL(/catalogo\/9002$/);
+  await expect(page.locator('.store-variant[aria-current="page"]')).toHaveAttribute('href','/catalogo/9002');
+  await open('/catalogo/9003');await expect(page.getByRole('heading',{name:'Variante XL',exact:true})).toBeVisible();
+  await expect(page.locator('.store-variant[aria-current="page"]')).toHaveAttribute('aria-disabled','true');
+  await expect(page.getByRole('link',{name:'Consultar por WhatsApp',exact:true})).toHaveCount(0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:resolve(artifacts,`variante-agotada-${width}.png`),fullPage:true});
+ }
+ await open('/catalogo/9004');await expect(page.getByRole('heading',{name:'Variante XXL',exact:true})).toBeVisible();
+ await expect(page.locator('.store-variant[aria-current="page"] .store-image-placeholder')).toBeVisible();
+ await open('/catalogo/9005');await expect(page.getByRole('heading',{name:'Única opción',exact:true})).toBeVisible();await expect(page.locator('.store-variants')).toHaveCount(0);
+ passed('Variantes 320/390/1440: atributos diferentes y extras, imágenes propias, agotadas con/sin imagen, selección y URL directa, grupo sin selector');
  await open('/movimientos?cliente=1');await expect(page.getByText('Saldo actual global: Q 1,200.00')).toBeVisible();assert.deepEqual(errors,[]);
  await writeFile(resolve(artifacts,'report.json'),JSON.stringify({browser:await browser.version(),liveCircuit:true,syntheticDatabase:true,checks,errors},null,2));console.log('Informe: '+artifacts);
 }catch(e){if(page&&!page.isClosed()){await page.screenshot({path:resolve(artifacts,'failure.png'),fullPage:true}).catch(()=>{});await writeFile(resolve(artifacts,'failure.html'),await page.content());}throw e;}

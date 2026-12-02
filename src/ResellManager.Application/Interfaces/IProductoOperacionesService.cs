@@ -4,7 +4,11 @@ namespace ResellManager.Application.Interfaces;
 public sealed record ProductoFiltros(bool SinPrecio = false, string? Marca = null, string? Modelo = null,
     decimal? MlDesde = null, decimal? MlHasta = null, decimal? GramosDesde = null, decimal? GramosHasta = null,
     string? Color = null, string? Talla = null, string? Presentacion = null);
-public sealed record VarianteDto(int ProductoId,string Nombre,string Atributos,bool Disponible,decimal PrecioPublico);
+public sealed record VarianteDto(int ProductoId,string Nombre,string Atributos,bool Disponible,decimal PrecioPublico)
+{
+    public IReadOnlyDictionary<string, string>? AtributosEstructurados { get; init; }
+    public bool TieneImagenPrincipal { get; init; }
+}
 public sealed record GrupoVariantesDto(Guid Id,string Nombre,IReadOnlyList<VarianteDto> Variantes);
 public interface IProductoOperacionesService
 {

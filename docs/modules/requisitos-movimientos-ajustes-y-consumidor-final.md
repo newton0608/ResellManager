@@ -100,7 +100,7 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 
 ### 4.3 Reversiones y auditoría
 
-**MA-11.** Los usuarios autorizados podrán revertir movimientos compatibles mediante una operación explícita, conservando tanto el original como la reversión y su vínculo.
+**MA-11.** Los usuarios autorizados podrán revertir movimientos compatibles mediante una operación explícita, conservando tanto el original como la reversión y su vínculo. La corrección de aceptación del 02/12/2026 implementa un diálogo accesible inmediato con cliente/original, importe inverso fijo, motivo obligatorio, revisión del saldo y confirmación explícita; cancelación sin efectos, errores/éxito y bloqueo de doble envío conservando filtros y creación normal. La compensación existente deshabilita otra reversión cuando se conoce desde servidor. [Contrato y validación pendiente](operaciones-financieras-y-productos.md#movimientos-ajustes-y-saldo).
 
 **MA-12.** No permitir revertir dos veces el mismo movimiento ni dejar saldos inconsistentes por solicitudes concurrentes.
 

@@ -261,3 +261,50 @@ Evidencia local ignorada por Git: `.artifacts/apertura-ux-20261202/` conserva lo
 - QA financiero completo en circuito Blazor real y base sintética: **9 escenarios correctos, 0 errores**. Se verificaron búsqueda por nombre/teléfono, navegación por teclado, selección sin recapturar identidad, nuevo cliente, limpieza, borrador, CSV, paginación, confirmación global, ajustes/reversiones, CF, exportaciones, costos y etiquetas. El control de límites del documento y de los elementos pasó a 320/390/1440 px; se conservaron 24 capturas de apertura. No implica prueba física en iPhone ni de impresión.
 - Playwright 1.56.1 no admite instalar Chromium en Ubuntu 26.04; se reutilizó Chrome for Testing 155.0.8059.79 ya disponible, mediante una ruta temporal de navegador. Se fijó la cultura en-US solo para la ejecución del QA porque las aserciones monetarias existentes esperan coma de miles/punto decimal. Se ajustaron los nombres sintéticos de la prueba a los 100 caracteres que admite el formulario. No se modificó la cultura ni la lógica de producción.
 - Evidencia local: `.artifacts/apertura-ux-20261202/terminal-tests.log`, `terminal-browser-final.log` y `.artifacts/finanzas-productos/1796235403459/report.json` y capturas. Los bloqueos de la sección anterior corresponden al aislamiento de Codex y quedan superados para estas pruebas de área y navegador. No se ejecutó nuevamente toda la suite .NET en esta revisión. Sin commit, push ni despliegue.
+
+## Correcciones de aceptación de reversión y variantes — 02/12/2026
+
+Implementadas sobre `feature/movimientos-ajustes-cf-productos`, base de esta revisión `4c050a2`, sin commit, push, merge ni despliegue. Los archivos estaban limpios al iniciar. Las referencias locales `origin/develop` y `origin/main` son antecesoras de HEAD (0 exclusivos frente a 19 de la rama); el fetch se intentó y falló porque `FETCH_HEAD` pertenece a los metadatos de otro worktree, montados en solo lectura. La comparación no certifica el estado remoto actual.
+
+Cambios y contratos: [reversión](../modules/operaciones-financieras-y-productos.md#movimientos-ajustes-y-saldo), [selector público](../modules/operaciones-financieras-y-productos.md#lecturas-públicas) y [API pública](../25_CatalogoPublicoBackend.md). No se cambian reglas financieras, elegibilidad comercial, modelos EF, migraciones ni infraestructura. El dato de reversión aplicada procede de servidor y contempla compensaciones fuera de filtros/página; la validación transaccional sigue siendo la autoridad final.
+
+Validación realizada en el aislamiento:
+
+- `npm ci` y `npm run css:build`: correctos; CSS generado conservado, sin edición manual.
+- `dotnet build ResellManager.sln --no-restore --disable-build-servers -m:1 -p:UseSharedCompilation=false`: correcto, **0 advertencias y 0 errores**, incluidas las pruebas nuevas. Se hizo restore en la compilación inicial. La primera compilación detectó el namespace faltante del componente y una posterior un error de sintaxis en una prueba; ambos corregidos antes de la compilación satisfactoria.
+- `npm run test:js`: **8 archivos de pruebas correctos**, 0 fallidos. No cambió JS de producción.
+- `node --check tests/finanzas-productos.browser.mjs`: correcto.
+- `dotnet test` del área: **bloqueado antes de ejecutar casos**. Con un solo nodo llega a VSTest, que aborta por `SocketException (13): Permission denied` al crear su canal TCP. La invocación sin limitar nodos falla antes por la misma restricción de sockets en MSBuild. No se empleó ejecutor alternativo ni se acredita una suite .NET completa.
+- `npm run qa:finanzas`, con el módulo Playwright externo existente: **bloqueado antes de arrancar aplicación o navegador**, `listen EPERM: operation not permitted 127.0.0.1`. No hay capturas nuevas ni aceptación visual de estas correcciones. Las validaciones anteriores de Preview/terminal pertenecen al comportamiento previo y no acreditan estos cambios.
+
+Pruebas compiladas, todavía pendientes de ejecución:
+
+- `ReversionAjusteTests`: render del contexto original, importe inverso fijo formateado y motivo requerido; motivo obligatorio; revisión y cancelación sin escrituras; éxito con original/compensación conservados; rechazo por saldo concurrente; doble envío bloqueado; resultado incierto con reintento de la misma clave/contenido; filtros, página, borrador y clave de creación conservados al abrir/cancelar/guardar. `FinanzasTests` verifica el indicador aplicado aun filtrando solo Ajuste con una fila.
+- `CatalogoUiTests`: tarjeta propia, atributos diferentes y extra variable sin leer el texto legado, comunes omitidos, precio por opción/consulta, agotadas con y sin imagen sin enlace, activa por `aria-current` incluso agotada, y ausencia de selector con cero/una opción.
+- `ProductosOperacionesTests`: proyección estructurada desde maestros/extras, precio e imagen propios y maestro nunca recibido excluido.
+- `CatalogoPublicoEndpointsTests`, caso `...REG_AC_02`: campos públicos exactos, detalle agotado por URL, disponible/vendida/reservada en el mismo grupo, agotadas con y sin imagen, imágenes/miniaturas públicas con la misma elegibilidad y sin rutas privadas; maestro nunca recibido excluido de grupo, detalle e imagen. Las validaciones de imagen ausente/ruta inválida/ajena también prueban `?miniatura=true`.
+
+QA de navegador preparado en `tests/finanzas-productos.browser.mjs`, con SQLite/cuentas/imágenes exclusivamente sintéticos:
+
+- Reversión a **320/390/1440 px**: diálogo visible inmediatamente, límites del diálogo/documento, foco inicial y retorno, motivo vacío/error, revisión de saldos, cancelar y Escape sin efectos, borrador conservado, éxito en segundo circuito y error de otra revisión obsoleta al confirmar el mismo original, filtros conservados y segunda reversión deshabilitada.
+- Selector a **320/390/1440 px**: desplazamiento local, documento sin overflow, miniatura propia/placeholder, agotadas con y sin imagen, precio/consulta y atributos distintos/extras, comunes omitidos, navegación/activa y URL directa agotada, grupo sin selector. Esta parte usa respuestas públicas sintéticas; las pruebas HTTP anteriores certifican los datos reales cuando se ejecuten. La respuesta sintética nunca sustituye la comprobación de elegibilidad del servidor.
+
+**REG-AC-02:** se revisaron en código las proyecciones y rutas públicas de detalle/imágenes y se añadieron controles explícitos para API y acceso directo agotado. **Queda pendiente ejecutar estas pruebas y revisar junto con el responsable la API pública y las URLs de agotados en Preview; no se declara este control cerrado ni aceptado.**
+
+Para ejecutar desde terminal normal, sobre esta compilación final:
+
+```bash
+dotnet test ResellManager.sln --no-build --filter 'FullyQualifiedName~ReversionAjusteTests|FullyQualifiedName~FinanzasTests|FullyQualifiedName~Catalogo|FullyQualifiedName~ProductosOperacionesTests|FullyQualifiedName~RevisionOperacionesTests'
+SCANNER_PLAYWRIGHT_MODULE=/tmp/resellmanager-etiquetas-browser/node_modules/playwright/index.mjs npm run qa:finanzas
+```
+
+El QA existente espera cultura en-US para cifras y necesita un navegador compatible instalado/configurado mediante `SCANNER_BROWSER_CHANNEL`, como en la validación anterior de terminal. No se cambia la cultura ni el navegador de producción. Tras las pruebas del área corresponde ejecutar la suite .NET completa por afectar contratos entre módulos. Evidencia del aislamiento en `.artifacts/aceptacion-reversion-variantes-20261202/`: logs de build, pruebas bloqueadas y navegador bloqueado; no contiene datos reales.
+
+### Validación desde terminal normal — reversión y variantes
+
+- Compilación posterior a los ajustes de pruebas: **0 errores y 0 advertencias**. VSTest funciona fuera del aislamiento. Primera ejecución del área: 195 correctas, 2 fallidas por comparación textual de GUID (SQLite devuelve mayúsculas); se corrigieron las dos aserciones para comparar GUID tipados, conservando las comprobaciones de importe, identidad y reversión. No se modificó la lógica de producción durante esta validación.
+- Reejecución de casos críticos de reversión, finanzas y HTTP REG-AC-02: **7 correctas, 0 fallidas, 0 omitidas**. Incluye campos comerciales permitidos, exclusión de maestros nunca recibidos, miniaturas propias, ausencia de datos privados, detalle agotado y coherencia con listado sobre SQLite sintético real.
+- QA financiero completo en Chrome for Testing 155.0.8059.79, Playwright 1.56.1 y cultura en-US: **11 escenarios correctos, 0 errores de página**. Se corrigió el locator del filtro Tipo en el script (la etiqueta implícita incluye opciones). Diálogo de reversión validado a 320/390/1440 px, incluida concurrencia de dos circuitos. Selector de variantes validado a los tres anchos con respuestas sintéticas de la API; la prueba HTTP anterior comprueba la proyección y elegibilidad reales independientemente. Se conservaron 63 capturas. No se acredita aceptación física en iPhone ni revisión conjunta del Preview.
+- Evidencia: `.artifacts/aceptacion-reversion-variantes-20261202/terminal-area.log`, `terminal-build.log`, `terminal-critical.log`, `terminal-browser-3.log` y `.artifacts/finanzas-productos/1796250372463/report.json` y capturas. La ejecución usa cuentas, imágenes y bases exclusivamente sintéticas.
+- La comprobación técnica local REG-AC-02 pasó; queda pendiente revisión conjunta de API y enlaces agotados en Preview antes del cierre. Sin commit, push, merge o despliegue.
+- Regresión .NET completa: **1168 correctas, 0 fallidas, 0 omitidas** con `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 dotnet test ResellManager.sln --no-build` (4 m 32 s). Con cultura local es-ES, 1166 correctas y 2 fallidas en `PagoBusquedaRevisionTests` por conversión del límite decimal `0.01` de `RangeAttribute` en `PagoFormModel.cs`, presente antes de esta revisión. No se cambió ese módulo ni la cultura de producción; queda como hallazgo de compatibilidad regional separado. Evidencia: `terminal-suite.log` y `terminal-suite-en-US.log` en el directorio indicado.

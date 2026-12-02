@@ -6,6 +6,8 @@
 - [x] 02/12/2026: UX de apertura con buscador compartido por nombre/teléfono, identidad real sin recaptura, modo cliente nuevo y limpieza de captura conservando el borrador; controles, CSV y paginación adaptables. [Validación y QA responsive pendiente por límites del entorno](auditorias/movimientos-ajustes-cf-productos-20261123.md#ux-de-apertura-de-cartera--02122026-guatemala).
 - [x] 02/12/2026: retirada la autorización administrativa temporal de apertura, ajustes/reversiones, anulación CF y sus exportaciones; acceso con cualquier cuenta Identity autenticada, preservando auditoría y validaciones. Costos conserva su autorización.
 - [x] XLSX/PDF financieros, precios móviles, filtros, variantes, fichas agotadas y etiquetas por Producto.
+- [x] 02/12/2026: correcciones de aceptación implementadas: diálogo inmediato de reversión y selector público compacto con miniaturas propias/atributos diferenciadores. [Contrato](modules/operaciones-financieras-y-productos.md).
+- [ ] Ejecutar pruebas .NET/HTTP y QA 320/390/1440 de estas dos correcciones fuera del aislamiento; completar revisión con el responsable de API pública/enlaces agotados REG-AC-02. [Bloqueos y evidencia](auditorias/movimientos-ajustes-cf-productos-20261123.md#correcciones-de-aceptación-de-reversión-y-variantes--02122026).
 - [x] Costos desconocidos, migración acotada con respaldo y notas/informes originales y revisados.
 - [x] Códigos cortos por Producto, migración/alias verificables, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm (29/11/2026, solo rama).
 - [x] Mejora incremental: copias individuales editables, total automático, Copias numérica en Excel sin duplicar filas y scanner existente en Etiquetas (30/11/2026); la implementación del 29/11 citada arriba es histórica.

@@ -136,8 +136,11 @@ public sealed class CatalogoPublicoEndpointsTests : PruebaWebAislada
             await db.SaveChangesAsync();
         }
         using var cliente = CrearCliente();
-        using var respuesta = await cliente.GetAsync($"/api/catalogo/productos/{escenario.ProductoId}/imagen");
-        await AssertNoEncontradoAsync(respuesta);
+        foreach (var sufijo in new[] { "", "?miniatura=true" })
+        {
+            using var respuesta = await cliente.GetAsync($"/api/catalogo/productos/{escenario.ProductoId}/imagen{sufijo}");
+            await AssertNoEncontradoAsync(respuesta);
+        }
     }
 
     [Fact]
@@ -336,6 +339,69 @@ public sealed class CatalogoPublicoEndpointsTests : PruebaWebAislada
 
     private static void AssertCampos(JsonElement producto, params string[] permitidos) =>
         Assert.Equal(permitidos.OrderBy(x => x), producto.EnumerateObject().Select(x => x.Name).OrderBy(x => x));
+
+    [Fact]
+    public async Task Variantes_PublicanSoloCamposComerciales_ImagenPropiaYMaestrosRecibidos_REG_AC_02()
+    {
+        var disponible = await CrearProductoAsync();
+        var agotada = await CrearProductoAsync();
+        var sinImagen = await CrearProductoAsync(imagen: false);
+        var privado = await CrearProductoAsync(disponible: false);
+        await OcuparUnidadAsync(agotada, reservar: false);
+        await OcuparUnidadAsync(sinImagen, reservar: true);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ResellManagerDbContext>();
+            var grupo = new GrupoVariantes { Id = Guid.NewGuid(), Nombre = "Grupo comercial" };
+            db.GruposVariantes.Add(grupo);
+            foreach (var escenario in new[] { disponible, agotada, sinImagen, privado })
+            {
+                var p = (await db.Productos.FindAsync(escenario.ProductoId))!;
+                p.Talla = "Talla " + p.Id;
+                p.PrecioSugerido = escenario == agotada ? 0 : 123.45m;
+                db.VinculosVariantes.Add(new() { ProductoId = p.Id, Grupo = grupo, Firma = p.Id.ToString(),
+                    AtributosJson = "{\"Tejido\":\"Lino\"}" });
+            }
+            await db.SaveChangesAsync();
+        }
+        using var cliente = CrearCliente();
+        using var detalle = await cliente.GetAsync($"/api/catalogo/productos/{agotada.ProductoId}");
+        Assert.Equal(HttpStatusCode.OK, detalle.StatusCode);
+        var contenido = await detalle.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(contenido);
+        Assert.False(json.RootElement.GetProperty("disponible").GetBoolean());
+        var variantes = json.RootElement.GetProperty("variantes").EnumerateArray().ToArray();
+        Assert.Equal(3, variantes.Length);
+        Assert.DoesNotContain(variantes, v => v.GetProperty("productoId").GetInt32() == privado.ProductoId);
+        foreach (var v in variantes)
+        {
+            AssertCampos(v, "productoId", "nombre", "atributos", "disponible", "precioPublico", "atributosEstructurados", "tieneImagenPrincipal");
+            AssertCampos(v.GetProperty("atributosEstructurados"), "Talla", "Presentación", "Contenido ml", "Tejido");
+            Assert.Equal(v.GetProperty("productoId").GetInt32() != sinImagen.ProductoId, v.GetProperty("tieneImagenPrincipal").GetBoolean());
+            Assert.Equal(v.GetProperty("productoId").GetInt32() == disponible.ProductoId, v.GetProperty("disponible").GetBoolean());
+        }
+        foreach (var dato in new[] { "PRIVADO", "7501234567890", "74.12", disponible.RutaImagen!, agotada.RutaImagen!, factory.RutaImagenes, factory.RutaBaseDatos })
+            Assert.DoesNotContain(dato, contenido);
+        foreach (var e in new[] { disponible, agotada })
+        {
+            using var miniatura = await cliente.GetAsync($"/api/catalogo/productos/{e.ProductoId}/imagen?miniatura=true");
+            Assert.Equal(HttpStatusCode.OK, miniatura.StatusCode);
+            Assert.True(miniatura.Headers.CacheControl!.NoStore);
+            using var codec = SKCodec.Create(new MemoryStream(await miniatura.Content.ReadAsByteArrayAsync()));
+            Assert.NotNull(codec);
+            Assert.True(codec.Info.Width <= 240 && codec.Info.Height <= 240);
+        }
+        foreach (var e in new[] { privado, sinImagen })
+        {
+            using var imagen = await cliente.GetAsync($"/api/catalogo/productos/{e.ProductoId}/imagen?miniatura=true");
+            await AssertNoEncontradoAsync(imagen);
+        }
+        using var noRecibido = await cliente.GetAsync($"/api/catalogo/productos/{privado.ProductoId}");
+        await AssertNoEncontradoAsync(noRecibido);
+        using var listado = await cliente.GetAsync("/api/catalogo/productos");
+        using var lista = JsonDocument.Parse(await listado.Content.ReadAsStringAsync());
+        Assert.Equal(disponible.ProductoId, Assert.Single(lista.RootElement.EnumerateArray()).GetProperty("id").GetInt32());
+    }
 
     private async Task<Escenario> CrearProductoAsync(bool disponible = true, bool imagen = true)
     {

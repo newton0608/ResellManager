@@ -12,7 +12,7 @@
     }
     @if (TieneImagen && !Fallida)
     {
-        <img src="/api/catalogo/productos/@ProductoId/imagen" alt="@(Decorativa ? "" : Nombre)"
+        <img src="@($"/api/catalogo/productos/{ProductoId}/imagen{(Miniatura ? "?miniatura=true" : "")}")" alt="@(Decorativa ? "" : Nombre)"
              loading="@(Prioritaria ? "eager" : "lazy")" decoding="async" @onerror="ImagenFallida" />
     }
 </div>
@@ -23,6 +23,7 @@
     [Parameter] public bool TieneImagen { get; set; }
     [Parameter] public bool Decorativa { get; set; }
     [Parameter] public bool Prioritaria { get; set; }
+    [Parameter] public bool Miniatura { get; set; }
     private bool Fallida { get; set; }
     private (int Id, bool TieneImagen)? Anterior;
     protected override void OnParametersSet()

@@ -47,6 +47,10 @@ public sealed class FinanzasTests
         var historial = await f.ConsultarAsync(new(t.Cliente.Id)); Assert.True(historial.IsSuccess, historial.ErrorMessage);
         Assert.Equal(950, historial.Value!.SaldoActual); Assert.Equal(950, historial.Value.Filas.Sum(x=>x.Importe));
         Assert.Equal(4, historial.Value.Filas.Count);
+        Assert.True(historial.Value.Filas.Single(x => Guid.TryParse(x.Id, out var id) && id == a.Value.MovimientoId).Revertido);
+        var soloAjustes = await f.ConsultarAsync(new(t.Cliente.Id, Tipo: "Ajuste", Tamano: 1));
+        Assert.True(Assert.Single(soloAjustes.Value!.Filas).Revertido);
+        Assert.False(historial.Value.Filas.Single(x => x.Tipo == "Reversion").Revertido);
         Assert.Equal("operador-finanzas", c.Value.UsuarioId);
         Assert.True((await f.AperturaAsync()).IsSuccess);
         Assert.True((await f.RevisarAjusteAsync(t.Cliente.Id,1)).IsSuccess);

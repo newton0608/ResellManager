@@ -21,7 +21,7 @@ páginas de dieciséis, con opciones públicas independientes. El endpoint de ar
 anterior mantiene compatibilidad. QA físico pendiente; elegibilidad y lectura
 anónima sin cambios.
 
-**Ampliación implementada en rama, pendiente de validación operativa:** [Productos, Catálogo, Etiquetas y Costos](requisitos-productos-catalogo-etiquetas-costos.md) incluye variantes individuales en resultados, opciones agotadas en detalle, enlaces directos a fichas agotadas y «Consultar precio» por WhatsApp.
+**Ampliación implementada en rama, pendiente de validación operativa:** [Productos, Catálogo, Etiquetas y Costos](requisitos-productos-catalogo-etiquetas-costos.md) incluye variantes individuales en resultados, opciones agotadas en detalle, enlaces directos a fichas agotadas y «Consultar precio» por WhatsApp. La corrección del 02/12/2026 implementa el [selector compacto con miniaturas propias y atributos diferenciadores](operaciones-financieras-y-productos.md#lecturas-públicas); QA responsive de esta corrección pendiente por límites de sockets del aislamiento.
 
 ## Contratos y límites
 

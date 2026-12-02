@@ -9,6 +9,9 @@ public sealed record ResultadoAjusteDto(Guid MovimientoId, decimal SaldoAnterior
 public sealed record FiltroMovimientos(int? ClienteId = null, DateOnly? Desde = null, DateOnly? Hasta = null,
     string? Tipo = null, string? Referencia = null, int Pagina = 1, int Tamano = 30);
 public sealed record MovimientoDto(string Id, int? ClienteId, string Cliente, string Tipo, DateOnly Fecha,
-    DateTime? RegistradoUtc, decimal Importe, string? UsuarioId, string Descripcion, string Referencia, string? OriginalId);
+    DateTime? RegistradoUtc, decimal Importe, string? UsuarioId, string Descripcion, string Referencia, string? OriginalId)
+{
+    public bool Revertido { get; init; }
+}
 public sealed record PaginaMovimientosDto(IReadOnlyList<MovimientoDto> Filas, int Pagina, bool HayMas, decimal? SaldoActual);
 public sealed record ArchivoInformeDto(string Nombre, string TipoContenido, byte[] Contenido);

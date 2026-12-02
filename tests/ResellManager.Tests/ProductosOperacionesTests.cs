@@ -29,14 +29,21 @@ public sealed class ProductosOperacionesTests
     [Fact]
     public async Task Productos_VariantesIndependientes_AgotadoPorEnlace_SinResultadosPublicos()
     {
-        await using var t=await TestDatabase.CreateAsync();var negro=t.Producto;negro.Color="Negro";var beige=await t.CrearProductoAsync("PRO-BEIGE",0);beige.Color="Beige";await t.Db.SaveChangesAsync();
+        await using var t=await TestDatabase.CreateAsync();var negro=t.Producto;negro.Color="Negro";negro.Presentacion="Unidad";var beige=await t.CrearProductoAsync("PRO-BEIGE",0);beige.Color="Beige";beige.Presentacion="Unidad";beige.ImagenPrincipalRuta=$"productos/{beige.Id}/propia.webp";await t.Db.SaveChangesAsync();
         await t.CrearUnidadDisponibleAsync("COM-NEGRO");var compra=await new CompraService(t.Db).RegistrarAsync(t.Compra(OrigenCompra.CompraLocal,"COM-BEIGE",new(2026,11,22),producto:beige));Assert.True(compra.IsSuccess);
         var u=await t.Db.UnidadesInventario.SingleAsync(x=>x.ProductoId==beige.Id);u.Estado=EstadoUnidadInventario.Vendida;await t.Db.SaveChangesAsync();
         var s=Ops(t);var grupo=await s.VincularAsync(negro.Id,null,"Modelo",new Dictionary<string,string>());Assert.True(grupo.IsSuccess,grupo.ErrorMessage);
-        Assert.True((await s.VincularAsync(beige.Id,grupo.Value!.Id,"",new Dictionary<string,string>())).IsSuccess);
+        Assert.True((await s.VincularAsync(beige.Id,grupo.Value!.Id,"",new Dictionary<string,string>{["Tejido"]="Lino"})).IsSuccess);
         var publico=Publico(t);Assert.Equal(negro.Id,Assert.Single(await publico.ListarAsync()).Id);
         var detalle=await publico.ObtenerPorIdAsync(beige.Id);Assert.True(detalle.IsSuccess,detalle.ErrorMessage);Assert.False(detalle.Value!.Disponible);Assert.Equal(2,detalle.Value.Variantes!.Count);
         Assert.True(detalle.Value.Variantes.Single(x=>x.ProductoId==negro.Id).Disponible);
+        var agotada = detalle.Value.Variantes.Single(x=>x.ProductoId==beige.Id);
+        Assert.True(agotada.TieneImagenPrincipal);
+        Assert.Equal(0, agotada.PrecioPublico);
+        Assert.Equal("Beige", agotada.AtributosEstructurados!["Color"]);
+        Assert.Equal("Unidad", agotada.AtributosEstructurados["Presentación"]);
+        Assert.Equal("Lino", agotada.AtributosEstructurados["Tejido"]);
+        Assert.False(detalle.Value.Variantes.Single(x=>x.ProductoId==negro.Id).TieneImagenPrincipal);
         var privado=await t.CrearProductoAsync("PRO-MAESTRO-NO-RECIBIDO",50);privado.Color="Rojo";await t.Db.SaveChangesAsync();
         Assert.True((await s.VincularAsync(privado.Id,grupo.Value.Id,"",new Dictionary<string,string>())).IsSuccess);
         var fichaPublica=(await publico.ObtenerPorIdAsync(beige.Id)).Value!;

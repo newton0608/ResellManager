@@ -35,14 +35,21 @@ else if (Producto is not null)
             }
             @if (Producto.Variantes is { Count: > 1 })
             {
-                <nav aria-label="Variantes del producto" class="grid gap-3">
+                <nav aria-label="Variantes del producto" class="store-variants" tabindex="0">
                     @foreach(var v in Producto.Variantes)
                     {
                         @if(v.Disponible)
                         {
-                            <a class="store-button" href="/catalogo/@v.ProductoId" aria-current="@(v.ProductoId==Producto.Id ? "page" : null)">@v.Nombre · @v.Atributos · @CatalogoPresentacion.Precio(v.PrecioPublico)</a>
+                            <a class="store-variant" href="/catalogo/@v.ProductoId" aria-current="@(v.ProductoId==Producto.Id ? "page" : null)">
+                                <VarianteCatalogoContenido Variante="v" Atributos="Diferentes(v)" />
+                            </a>
                         }
-                        else { <span>@v.Nombre · @v.Atributos · Agotado</span> }
+                        else
+                        {
+                            <div class="store-variant" aria-disabled="true" aria-current="@(v.ProductoId==Producto.Id ? "page" : null)">
+                                <VarianteCatalogoContenido Variante="v" Atributos="Diferentes(v)" />
+                            </div>
+                        }
                     }
                 </nav>
             }
@@ -80,4 +87,17 @@ else if (Producto is not null)
     [Parameter] public string? Error { get; set; }
     [Parameter] public string? EnlaceWhatsApp { get; set; }
     [Parameter] public EventCallback OnReintentar { get; set; }
+    private HashSet<string> ClavesDiferentes = new(StringComparer.OrdinalIgnoreCase);
+    protected override void OnParametersSet()
+    {
+        var variantes = Producto?.Variantes ?? [];
+        ClavesDiferentes = variantes.SelectMany(v => v.AtributosEstructurados?.Keys ?? [])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(clave => variantes.Select(v => Valor(v, clave)).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+    private static string? Valor(VarianteDto v, string clave) => v.AtributosEstructurados?
+        .FirstOrDefault(a => string.Equals(a.Key, clave, StringComparison.OrdinalIgnoreCase)).Value;
+    private IReadOnlyDictionary<string, string> Diferentes(VarianteDto v) => ClavesDiferentes
+        .Where(c => !string.IsNullOrWhiteSpace(Valor(v, c))).ToDictionary(c => c, c => Valor(v, c)!);
 }

@@ -1,4 +1,5 @@
 @page "/movimientos"
+@using ResellManager.Web.Components.Finanzas
 @rendermode InteractiveServer
 @inject IFinanzasService Finanzas
 @inject IClienteService Clientes
@@ -16,6 +17,7 @@
         <label>Referencia <input class="ui-input" maxlength="200" @bind="Referencia" /></label>
         <button class="ui-button bg-ui-accent text-white" disabled="@Ocupado">Consultar</button>
     </form>
+    @if (Exito is not null) { <p role="status" class="text-ui-success">@Exito</p> }
     @if (Error is not null) { <p role="alert" class="text-ui-danger">@Error</p> }
     @if (Pagina is not null)
     {
@@ -39,7 +41,7 @@
                     @if (m.OriginalId is not null) { <p class="break-words text-sm">Movimiento original: @m.OriginalId</p> }
                     @if (m.Tipo == "Ajuste")
                     {
-                        <button type="button" class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="() => ElegirReversion(m)">Revertir ajuste</button>
+                        <button type="button" class="ui-button border-ui-control bg-white" disabled="@(Ocupado || m.Revertido || Revertidos.Contains(m.Id))" @onclick="() => ElegirReversion(m)">@(m.Revertido || Revertidos.Contains(m.Id) ? "Ajuste revertido" : "Revertir ajuste")</button>
                     }
                 </li>
             }
@@ -52,11 +54,11 @@
         </div>
     }
     <section class="ui-card grid gap-4 p-5">
-        <h2 class="text-xl font-semibold">@(Reversion is null ? "Crear ajuste" : "Revertir ajuste")</h2>
-        @if(Reversion is null) { <ClienteBuscador Id="ajuste-cliente" Seleccionado="ClienteAjuste" Deshabilitado="@(Revision is not null || Ocupado)" OnSeleccionado="SeleccionarAjuste" /> } else { <p>Cliente: @NombreReversion</p> }
-        <label>Importe con signo en Q <input class="ui-input" type="number" step="0.01" @bind="Importe" disabled="@(Reversion is not null || Revision is not null || Ocupado)" /></label>
+        <h2 class="text-xl font-semibold">Crear ajuste</h2>
+        <ClienteBuscador Id="ajuste-cliente" Seleccionado="ClienteAjuste" Deshabilitado="@(Revision is not null || Ocupado)" OnSeleccionado="SeleccionarAjuste" />
+        <label>Importe con signo en Q <input class="ui-input" type="number" step="0.01" @bind="Importe" disabled="@(Revision is not null || Ocupado)" /></label>
         <label>Motivo obligatorio <textarea class="ui-input" maxlength="1000" @bind="Motivo" disabled="@(Revision is not null || Ocupado)"></textarea></label>
-        <label>Referencia <input class="ui-input" maxlength="200" @bind="ReferenciaAjuste" disabled="@(Reversion is not null || Revision is not null || Ocupado)" /></label>
+        <label>Referencia <input class="ui-input" maxlength="200" @bind="ReferenciaAjuste" disabled="@(Revision is not null || Ocupado)" /></label>
         @if (Revision is not null)
         {
             <p>Saldo anterior Q @Revision!.SaldoAnterior.ToString("N2") · Cambio Q @Importe.ToString("N2") · Resultado Q @(Revision!.SaldoResultante.ToString("N2"))</p>
@@ -67,11 +69,17 @@
         <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="Cancelar">Cancelar</button>
     </section>
 </div>
+@if (Reversion is not null)
+{
+    <ReversionAjusteDialogo @key="Reversion.Id" Original="Reversion" Cancelar="CerrarReversion" Guardado="ReversionGuardada" />
+}
 @code {
     [SupplyParameterFromQuery(Name = "cliente")] public int? Cliente { get; set; }
     private bool Ocupado;
     private ClienteDto? ClienteFiltro,ClienteAjuste;
-    private string? NombreReversion;
+    private MovimientoDto? Reversion;
+    private string? Exito;
+    private readonly HashSet<string> Revertidos = [];
     private string? Error, Tipo, Referencia;
     private DateOnly? Desde, Hasta;
     private PaginaMovimientosDto? Pagina;
@@ -79,7 +87,6 @@
     private decimal Importe;
     private ResultadoAjusteDto? Revision;
     private string Motivo = "", ReferenciaAjuste = "", Clave = Guid.NewGuid().ToString("N");
-    private Guid? Reversion;
     private FiltroMovimientos Aplicado = new();
     private static readonly string[] Tipos = ["Apertura", "Ajuste", "Reversion", "Venta", "Abono", "Cancelacion"];
     protected override async Task OnInitializedAsync()
@@ -107,8 +114,21 @@
         if(movimiento.Tipo=="Abono") return $"/pagos?cliente={movimiento.ClienteId}";
         return null;
     }
-    private void ElegirReversion(MovimientoDto m) { Cancelar(); Reversion = Guid.Parse(m.Id); AjusteCliente = m.ClienteId!.Value; NombreReversion=m.Cliente; Importe = -m.Importe; ReferenciaAjuste = m.Id; }
-    private void Cancelar() { Reversion = null; Revision = null; Motivo = ""; ReferenciaAjuste = ""; Importe = 0; Clave = Guid.NewGuid().ToString("N"); }
+    private void ElegirReversion(MovimientoDto m)
+    {
+        if (Ocupado || m.Revertido || Revertidos.Contains(m.Id)) return;
+        Exito = null;
+        Reversion = m;
+    }
+    private void CerrarReversion() => Reversion = null;
+    private async Task ReversionGuardada(ResultadoAjusteDto resultado)
+    {
+        Revertidos.Add(Reversion!.Id);
+        Reversion = null;
+        Exito = $"Reversión aplicada. Saldo resultante: Q {resultado.SaldoResultante:N2}. El ajuste original se conserva.";
+        await Cargar();
+    }
+    private void Cancelar() { Revision = null; Motivo = ""; ReferenciaAjuste = ""; Importe = 0; Clave = Guid.NewGuid().ToString("N"); }
     private async Task Revisar()
     {
         if(Ocupado)return;Ocupado=true;Error=null;
@@ -124,12 +144,11 @@
     }
     private async Task Confirmar()
     {
-        if (Ocupado) return; Ocupado = true; Error = null;
+        if (Ocupado || Revision is null) return; Ocupado = true; Error = null; Exito = null;
         try
         {
-            var r = Reversion.HasValue ? await Finanzas.RevertirAsync(Reversion.Value, Motivo, Clave)
-                : await Finanzas.AjustarAsync(new(AjusteCliente, Importe, Motivo, Clave, ReferenciaAjuste));
-            if (r.IsSuccess) Cancelar(); else Error = r.ErrorMessage;
+            var r = await Finanzas.AjustarAsync(new(AjusteCliente, Importe, Motivo, Clave, ReferenciaAjuste));
+            if (r.IsSuccess) { Cancelar(); Exito = "Ajuste aplicado correctamente."; } else Error = r.ErrorMessage;
         }
         catch { Error = "No se confirmó el resultado. Conserva los datos y reintenta con la misma operación."; }
         finally { Ocupado = false; }

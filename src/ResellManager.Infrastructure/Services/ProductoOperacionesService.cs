@@ -51,7 +51,9 @@ public sealed class ProductoOperacionesService(ResellManagerDbContext db,ICuenta
         return valores;
     }
     private static string Firma(SortedDictionary<string,string> valores)=>FinanzasService.Huella(valores.Select(x=>new[]{x.Key.ToUpperInvariant(),x.Value.ToUpperInvariant()}));
-    internal static string Describir(string atributos,Producto producto)=>string.Join(" · ",Combinar(JsonSerializer.Deserialize<Dictionary<string,string>>(atributos)!,producto.Color,producto.Talla,producto.Presentacion,producto.ContenidoMl,producto.PesoGramos).Select(x=>$"{x.Key}: {x.Value}"));
+    internal static IReadOnlyDictionary<string, string> Atributos(string atributos, Producto producto) =>
+        Combinar(JsonSerializer.Deserialize<Dictionary<string,string>>(atributos)!, producto.Color, producto.Talla, producto.Presentacion, producto.ContenidoMl, producto.PesoGramos);
+    internal static string Describir(string atributos,Producto producto)=>string.Join(" · ",Atributos(atributos, producto).Select(x=>$"{x.Key}: {x.Value}"));
     internal static async Task<string?> ActualizarFirmaAsync(ResellManagerDbContext db,int productoId,ProductoInput input,CancellationToken ct)
     {
         var vinculo=await db.VinculosVariantes.SingleOrDefaultAsync(x=>x.ProductoId==productoId,ct);if(vinculo is null)return null;

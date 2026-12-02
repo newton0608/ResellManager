@@ -232,7 +232,8 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
             ? movimientos.Where(x => x.Tipo == tipo) : movimientos.Where(x => false);
         resultado.AddRange(await movimientos.OrderByDescending(x => x.FechaEfectiva).ThenByDescending(x => x.Id).Take(limite)
             .Select(x => new MovimientoDto(x.Id.ToString(), x.ClienteId, x.Cliente.Nombres + " " + (x.Cliente.Apellidos ?? ""),
-                x.Tipo.ToString(), x.FechaEfectiva, x.RegistradoUtc, x.Importe, x.UsuarioId, x.Motivo, x.Referencia ?? "", x.RevierteId == null ? null : x.RevierteId.ToString())).ToListAsync(ct));
+                x.Tipo.ToString(), x.FechaEfectiva, x.RegistradoUtc, x.Importe, x.UsuarioId, x.Motivo, x.Referencia ?? "", x.RevierteId == null ? null : x.RevierteId.ToString())
+                { Revertido = db.MovimientosCuenta.Any(r => r.RevierteId == x.Id) }).ToListAsync(ct));
         if (string.IsNullOrEmpty(f.Tipo) || f.Tipo is "Venta" or "Cancelacion")
         {
             var ventas = db.Ventas.AsNoTracking().Where(x => x.Pedido.ClienteId != null);

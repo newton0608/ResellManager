@@ -303,6 +303,46 @@ public sealed class CatalogoUiTests
         Assert.Equal(999, js.Llamadas[1].Argumentos![0]);
     }
 
+    [Fact]
+    public async Task Variantes_TarjetasConImagenPropia_Diferencias_Precio_AgotadasSinEnlace()
+    {
+        var variantes = new ResellManager.Application.Interfaces.VarianteDto[]
+        {
+            new(7, "Nombre repetido", "TEXTO LEGADO NO USAR", true, 40) { TieneImagenPrincipal = true,
+                AtributosEstructurados = new Dictionary<string,string> { ["Talla"] = "M", ["Presentación"] = "Unidad", ["Tejido"] = "Lino" } },
+            new(8, "Nombre repetido", "TEXTO LEGADO NO USAR", false, 0) { TieneImagenPrincipal = true,
+                AtributosEstructurados = new Dictionary<string,string> { ["Talla"] = "L", ["Presentación"] = "Unidad", ["Tejido"] = "Algodón" } },
+            new(9, "Nombre repetido", "TEXTO LEGADO NO USAR", false, 75) {
+                AtributosEstructurados = new Dictionary<string,string> { ["Talla"] = "XL", ["Presentación"] = "Unidad" } }
+        };
+        var html = await RenderAsync<CatalogoDetalleVista>(new() { ["Producto"] = Detalle with { Variantes = variantes } });
+        var selector = html[html.IndexOf("<nav aria-label=\"Variantes")..];
+        selector = selector[..selector.IndexOf("</nav>")];
+        Assert.Contains("store-variants", selector);
+        Assert.Contains("aria-current=\"page\"", selector);
+        Assert.Contains("href=\"/catalogo/7\"", selector);
+        Assert.DoesNotContain("href=\"/catalogo/8\"", selector);
+        Assert.DoesNotContain("href=\"/catalogo/9\"", selector);
+        Assert.Contains("/api/catalogo/productos/7/imagen?miniatura=true", selector);
+        Assert.Contains("/api/catalogo/productos/8/imagen?miniatura=true", selector);
+        Assert.DoesNotContain("/api/catalogo/productos/9/imagen", selector);
+        foreach (var texto in new[] { "Talla: M", "Talla: L", "Talla: XL", "Tejido: Lino", "Tejido: Algodón", "Consultar precio", "Q 75.00", "Q 40.00", "Imagen no disponible", "store-variant-soldout" })
+            Assert.Contains(texto, selector);
+        foreach (var texto in new[] { "Presentación", "Unidad", "Nombre repetido", "TEXTO LEGADO" }) Assert.DoesNotContain(texto, selector);
+        html = await RenderAsync<CatalogoDetalleVista>(new() { ["Producto"] = Detalle with { Id = 8, Disponible = false, Variantes = variantes } });
+        Assert.Matches("<div class=\"store-variant\" aria-disabled=\"true\" aria-current=\"page\"", html);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task Variantes_GrupoSinOpcionesPublicasNoMuestraSelector(int cantidad)
+    {
+        var variantes = Enumerable.Range(1, cantidad).Select(i => new ResellManager.Application.Interfaces.VarianteDto(i,"Única","",true,10)).ToArray();
+        var html = await RenderAsync<CatalogoDetalleVista>(new() { ["Producto"] = Detalle with { Variantes = variantes } });
+        Assert.DoesNotContain("aria-label=\"Variantes del producto\"", html);
+    }
+
     private static Task<string> RenderVistaAsync(CatalogoListadoModelo modelo) => RenderAsync<CatalogoVista>(new()
     {
         ["Modelo"] = modelo,

@@ -221,7 +221,11 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
             var vinculadas = await db.VinculosVariantes.AsNoTracking().Where(x=>x.GrupoId==vinculo.GrupoId && x.Producto.UnidadesInventario.Any(u=>u.FechaIngreso!=null)).Include(x=>x.Producto).OrderBy(x=>x.Producto.Nombre).ThenBy(x=>x.ProductoId).ToListAsync(ct);
             var ids = vinculadas.Select(x=>x.ProductoId).ToArray();
             var disponibles = await ProductosDisponibles().Where(x=>ids.Contains(x.Id)).Select(x=>x.Id).ToListAsync(ct);
-            variantes.AddRange(vinculadas.Select(x=>new VarianteDto(x.ProductoId,x.Producto.Nombre,ProductoOperacionesService.Describir(x.AtributosJson,x.Producto),disponibles.Contains(x.ProductoId),x.Producto.PrecioSugerido)));
+            variantes.AddRange(vinculadas.Select(x=>new VarianteDto(x.ProductoId,x.Producto.Nombre,ProductoOperacionesService.Describir(x.AtributosJson,x.Producto),disponibles.Contains(x.ProductoId),x.Producto.PrecioSugerido)
+            {
+                AtributosEstructurados = ProductoOperacionesService.Atributos(x.AtributosJson, x.Producto),
+                TieneImagenPrincipal = !string.IsNullOrWhiteSpace(x.Producto.ImagenPrincipalRuta)
+            }));
         }
         return ServiceResult<ProductoCatalogoDetalleDto>.Ok(new ProductoCatalogoDetalleDto(
             producto.Id, producto.Nombre, producto.Descripcion, producto.Marca, producto.Modelo,
@@ -248,6 +252,15 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
             .SelectMany(p => p.Imagenes).Where(i => i.Id == id)
             .Select(i => i.RutaRelativa).FirstOrDefaultAsync(ct);
         return await AbrirRutaAsync(productoId, ruta, ct);
+    }
+
+    public async Task<ServiceResult<ImagenProductoLectura>> AbrirMiniaturaAsync(int productoId, CancellationToken ct = default)
+    {
+        var ruta = await ProductosPublicables().Where(p => p.Id == productoId)
+            .Select(p => p.ImagenPrincipalRuta).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(ruta) || !ruta.StartsWith($"productos/{productoId}/", StringComparison.Ordinal))
+            return ServiceResult<ImagenProductoLectura>.Failure("Imagen no disponible.");
+        return await almacenamiento.AbrirMiniaturaAsync(ruta, ct);
     }
 
     private async Task<ServiceResult<ImagenProductoLectura>> AbrirRutaAsync(

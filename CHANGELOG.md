@@ -4,6 +4,9 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
+- Movimientos: «Revertir ajuste» abre un diálogo accesible con original/cliente, importe inverso fijo, motivo, revisión del saldo y confirmación explícita; conserva filtros/borrador, informa éxito/error y bloquea doble envío y reversiones ya conocidas por servidor.
+- Virtuosa: selector de variantes con tarjetas compactas desplazables, miniaturas propias, atributos diferenciadores estructurados, precio individual y activa destacada; agotadas sin enlace con rótulo sobre imagen/placeholder. Miniaturas públicas reutilizan WebP existentes manteniendo elegibilidad y privacidad. QA responsive y pruebas .NET de estas correcciones pendientes por sockets denegados en el aislamiento.
+
 - Apertura global única de cartera mediante captura/CSV, ajustes y reversiones auditables, acceso con cualquier cuenta Identity autenticada y estado de cuenta con exportación XLSX/PDF.
 - Apertura: selección de clientes por nombre/teléfono sin escribir ID ni recapturar su identidad, modo cliente nuevo y limpieza de captura conservando el borrador; controles, archivo, plantilla CSV, textos largos y paginación adaptados a móvil, sin ocultación global de contenido. QA responsive pendiente de ejecución fuera del entorno aislado.
 - Retirada la autorización administrativa temporal de apertura, ajustes/reversiones y flujo completo de anulación CF, incluidas exportaciones; se conservan autenticación real, auditoría, validaciones financieras, estados y transacciones. La concesión por IDs sigue vigente para costos.
