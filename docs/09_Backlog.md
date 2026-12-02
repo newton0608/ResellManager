@@ -3,6 +3,7 @@
 ## Ampliación financiera y de productos
 
 - [x] Implementación en rama de apertura única, ajustes/reversiones, CF, pagos mixtos y anulaciones con efectos auditados.
+- [x] 02/12/2026: retirada la autorización administrativa temporal de apertura, ajustes/reversiones, anulación CF y sus exportaciones; acceso con cualquier cuenta Identity autenticada, preservando auditoría y validaciones. Costos conserva su autorización.
 - [x] XLSX/PDF financieros, precios móviles, filtros, variantes, fichas agotadas y etiquetas por Producto.
 - [x] Costos desconocidos, migración acotada con respaldo y notas/informes originales y revisados.
 - [x] Códigos cortos por Producto, migración/alias verificables, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm (29/11/2026, solo rama).

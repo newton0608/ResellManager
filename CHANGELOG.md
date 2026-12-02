@@ -4,7 +4,8 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
-- Apertura global única de cartera mediante captura/CSV, ajustes y reversiones auditables, autorización administrativa explícita y estado de cuenta con exportación XLSX/PDF.
+- Apertura global única de cartera mediante captura/CSV, ajustes y reversiones auditables, acceso con cualquier cuenta Identity autenticada y estado de cuenta con exportación XLSX/PDF.
+- Retirada la autorización administrativa temporal de apertura, ajustes/reversiones y flujo completo de anulación CF, incluidas exportaciones; se conservan autenticación real, auditoría, validaciones financieras, estados y transacciones. La concesión por IDs sigue vigente para costos.
 - Venta Directa transaccional e idempotente con Consumidor Final, datos opcionales, pagos mixtos, cambio y anulación aprobada con devolución real y clasificación de unidades.
 - Precios móviles y filtros administrativos, variantes vinculadas, fichas agotadas por enlace directo y «Consultar precio» en Virtuosa Store.
 - Códigos de Producto cortos `PRO-000001` ampliables, preferentemente por Id, con migración EF atómica, mapeo/alias inmutables y scanner compatible; conserva inventario y relaciones.

@@ -2,9 +2,11 @@
 
 > **Estado:** Requisitos funcionales aprobados; implementación en rama de trabajo, sin despliegue. Contratos y límites en [la guía de implementación](operaciones-financieras-y-productos.md).
 > **Proyecto:** ResellManager  
-> **Fecha del documento:** 2026-11-07 · decisiones actualizadas 2026-11-07  
+> **Fecha del documento:** 2026-11-07 · decisiones actualizadas 2026-12-02
 > **Alcance de este archivo:** requisitos de negocio y criterios de aceptación; no establece una implementación técnica definitiva.  
 > **Control de versiones:** especificación funcional versionada en Git; su inclusión no implica implementación.
+
+**Actualización 02/12/2026:** retirada la autorización administrativa temporal de apertura, ajustes/reversiones y anulación CF. Cualquier cuenta Identity autenticada puede operar y exportar; se conservan auditoría, validaciones financieras, estados y transacciones. Las autorizaciones ajenas a este alcance, incluida la de costos, permanecen vigentes.
 
 ## 1. Contexto y objetivo
 
@@ -19,15 +21,15 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 
 ## 2. Principios y decisiones funcionales aprobadas
 
-- **Una sola migración inicial global**, preparada por carga manual y CSV y **confirmada una única vez** por un administrador. La **fecha de corte es la fecha de esa confirmación**, común para todos los clientes. La aplicación de los saldos es **atómica: todos o ninguno**.
+- **Una sola migración inicial global**, preparada por carga manual y CSV y **confirmada una única vez** por un usuario autenticado. La **fecha de corte es la fecha de esa confirmación**, común para todos los clientes. La aplicación de los saldos es **atómica: todos o ninguno**.
 - Según lo informado por el negocio, actualmente en ResellManager hay productos pero no ventas ni abonos registrados; se deberá **verificar este supuesto antes de migrar**. La presencia de movimientos anteriores bloquea la confirmación hasta resolver discrepancias, evitando duplicar la deuda.
 - Cada saldo inicial representa la deuda real pendiente, no las compras y abonos históricos. **No genera ventas, pedidos, cobros ni cambios de inventario**.
 - **Omitir saldos Q0 y rechazar saldos negativos/a favor** en la primera entrega. El sistema no debe permitir sobreabonos que creen saldo a favor; si una venta se paga con más efectivo del necesario, se calcula el cambio.
 - Una vez confirmada y cerrada la migración, no se admite otra carga de apertura. Las correcciones posteriores se harán mediante **Movimientos y Ajustes**, con historial y motivo, sin borrar los hechos originales.
-- **Solo cuentas administradoras** podrán confirmar la migración, crear ajustes o revertirlos. Como **todavía no hay un sistema general de roles**, debe implementarse una autorización administrativa **mínima y segura** con Identity, validada en backend y concedida explícitamente a cuentas concretas.
+- **Cualquier cuenta Identity autenticada** puede preparar y confirmar la migración, crear ajustes o revertirlos. El backend debe exigir una cuenta existente y registrar su identidad real; no se implementan roles ni permisos nuevos.
 - En **Venta Directa** habrá dos opciones de comprador: **Consumidor Final** (predeterminada) o **seleccionar cliente existente**. Bajo CF se podrán introducir **nombre y apellido opcionales**. Si se dejan vacíos, aparecerá «Consumidor Final (CF)»; si se introducen, quedarán guardados **solo en la venta**, sin crear cliente ni exigir teléfono.
 - CF será **exclusivamente de contado**, con **uno o varios métodos de pago** por venta y pago completo obligatorio. Cada medio tendrá un importe propio asociado a la venta concreta; nunca se usará un cliente genérico con pagos globales mezclados.
-- Los usuarios autorizados a vender podrán **solicitar una anulación**, pero solamente un administrador podrá **aprobarla o rechazarla**. Mientras esté pendiente, no se modifica la venta, los cobros ni el inventario.
+- Cualquier usuario autenticado podrá **solicitar una anulación**, **aprobarla o rechazarla** y registrar sus efectos. Mientras esté pendiente, no se modifica la venta, los cobros ni el inventario.
 - Una anulación CF aprobada será **completa** (no parcial), con **devolución del dinero realmente registrada** y tratamiento auditado de inventario. Se permitirá devolver por un método **distinto al original**. Las unidades aptas podrán regresar al inventario disponible; las dañadas/no aptas se mantendrán trazables, **sin volver a stock vendible**. La aceptación de una devolución es decisión del negocio.
 - La primera implementación incluirá **exportaciones reales a Excel (.xlsx) y PDF** del historial de movimientos, estados de cuenta por cliente, resumen de migración y ventas CF. **CSV** será el formato de **importación inicial**; XLSX importable no es requisito de esta entrega.
 - ResellManager seguirá siendo la **fuente oficial** de datos financieros; WhatsApp permanece como canal de notificación.
@@ -36,7 +38,7 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 
 ### 3.1 Preparación de la migración
 
-**SI-01.** Habilitar una **única migración inicial para todo el negocio**, preparada desde Clientes. El administrador podrá introducir deudas manualmente y/o subir un archivo CSV a una **vista previa** sin aplicar todavía movimientos financieros.
+**SI-01.** Habilitar una **única migración inicial para todo el negocio**, preparada desde Clientes. El usuario autenticado podrá introducir deudas manualmente y/o subir un archivo CSV a una **vista previa** sin aplicar todavía movimientos financieros.
 
 **SI-02.** El CSV utilizará una plantilla accesible con datos suficientes para identificar al cliente (teléfono, nombre y apellido; ID existente si procede), deuda positiva y observaciones opcionales. La plantilla, separador, formato de moneda y codificación se definirán en diseño técnico.
 
@@ -50,7 +52,7 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 
 ### 3.2 Confirmación y cierre
 
-**SI-07.** Solo un **administrador** puede confirmar la operación. El sistema verificará nuevamente permisos, unicidad de los registros, estado global de migración y ausencia de movimientos que provocarían duplicados.
+**SI-07.** Cualquier **usuario autenticado** puede confirmar la operación. El sistema verificará nuevamente autenticación, unicidad de los registros, estado global de migración y ausencia de movimientos que provocarían duplicados.
 
 **SI-08.** La **fecha de corte** será el **día de la confirmación**. Guardar también hora exacta, usuario, identificador del lote y vínculos de cada saldo a su origen. No permitir elegir una fecha retroactiva para esta migración.
 
@@ -110,7 +112,7 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 
 ### 4.4 Acceso y seguridad
 
-**MA-16.** Solo **administradores expresamente habilitados** podrán confirmar la migración, crear ajustes y revertir movimientos financieros elegibles; los permisos de consulta podrán diferenciarse. No se exige un sistema general de roles, pero sí autorización mínima segura sobre Identity.
+**MA-16.** Cualquier **cuenta Identity autenticada** puede consultar, preparar y confirmar la migración, crear ajustes y revertir movimientos financieros elegibles, sin concesión administrativa ni configuración adicional.
 
 **MA-17.** La validación de permisos y reglas críticas ocurrirá en el backend, no solo en la interfaz.
 
@@ -152,7 +154,7 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 
 **CF-13.** Un usuario autorizado a vender podrá **solicitar** anulación con motivo, fecha y usuario. Hasta su aprobación, la venta continúa vigente y no se modifica inventario ni se presume dinero devuelto.
 
-**CF-14.** **Solo administrador** podrá aprobar o rechazar la solicitud, con registro de motivo, fecha, responsable y estado. Si se rechaza, no hay efecto financiero ni de inventario.
+**CF-14.** **Cualquier usuario autenticado** podrá aprobar o rechazar la solicitud, con registro de motivo, fecha, responsable y estado. Si se rechaza, no hay efecto financiero ni de inventario.
 
 **CF-15.** La aprobación conserva venta y cobros originales, registra la anulación y exige tratamiento del dinero y productos, sin permitir doble aprobación, doble devolución o restitución duplicada.
 
@@ -180,7 +182,7 @@ ResellManager debe seguir siendo la **fuente oficial de los saldos y movimientos
 | **Ventas y Venta Directa** | CF predeterminado con nombre y apellido opcionales, alternativa de cliente registrado, cobro completo y mixto, anulación completa con aprobación. |
 | **Abonos / Pagos** | Abonos de clientes registrados disminuyen deuda sin excedente a favor; cobros CF vinculados a cada venta y diferenciados por medio. |
 | **Inventario / Pedidos / Scanner** | Pedidos técnicos y lotes sin regresiones; venta/anulación mantienen integridad, productos no aptos no vuelven a stock disponible. |
-| **Seguridad / Identity** | Permiso administrativo mínimo explícito, sin sistema de roles completo; solicitantes de anulación y aprobadores diferenciados. |
+| **Seguridad / Identity** | Cuenta Identity autenticada y existente, sin roles nuevos ni concesión administrativa para apertura, ajustes y anulación CF; actor real en cada hecho. |
 | **Dashboard / Reportes** | Separar ventas, utilidad, cobros, cartera inicial, ajustes, anulaciones y devoluciones; evitar dobles registros. |
 | **Exportaciones** | **Excel (.xlsx) y PDF** de historial, estado de cuenta por cliente, resumen de migración y ventas CF; aplicar filtros y respetar permisos. |
 | **Bitácora** | Autor, fecha real y efectiva, motivo, estado y referencias de cambios y decisiones. |
@@ -224,14 +226,14 @@ Un ajuste que aumente el saldo Q150.00 tampoco significa que hubo una nueva vent
 6. **Actividad previa:** al detectar ventas/pagos ya registrados antes de la migración, se bloquea la confirmación y no se duplica la deuda.
 7. **Ajustes:** cargo +Q150 o descuento -Q100 refleja saldos correctos y auditoría, sin crear ventas ni ingresos; ajuste que produciría saldo negativo se rechaza.
 8. **Reversión:** conserva original, responsable y motivo; un segundo intento no produce efectos adicionales.
-9. **Permisos:** usuarios sin permiso administrativo no pueden confirmar migración ni ajustar o revertir, incluso mediante backend directo; los permisos no se asignan a todos por defecto.
+9. **Acceso:** cualquier usuario autenticado puede preparar/confirmar apertura, ajustar/revertir, operar la anulación CF y exportar XLSX/PDF sin concesión administrativa. El backend rechaza accesos anónimos o sin cuenta Identity válida y conserva el actor real en auditoría.
 10. **CF predeterminado:** sin nombre/apellido queda CF. Con nombre y/o apellido, el dato aparece en esa venta sin crear cliente o requerir teléfono.
 11. **Cliente existente:** cambiar de CF a cliente registrado preserva scanner, lotes, cantidades y precios.
 12. **Pagos mixtos:** venta Q500 con Q300 efectivo y Q200 transferencia registra dos importes asociados a la venta y Q0 pendiente.
 13. **Cambio:** Q600 entregados en efectivo para Q500 implican Q100 de cambio, sin saldo a favor ni abono; menos de Q500 impide cerrar CF.
-14. **Solicitud pendiente:** vendedor solicita anulación; hasta que el administrador decida, venta/cobro/inventario permanecen vigentes.
+14. **Solicitud pendiente:** vendedor solicita anulación; hasta que un usuario autenticado decida, venta/cobro/inventario permanecen vigentes.
 15. **Rechazo:** solicitud rechazada queda auditada sin efectos operativos.
-16. **Aprobación y devolución:** administrador anula venta completa; se registra dinero realmente devuelto, incluso por otro medio, y se impiden dobles efectos.
+16. **Aprobación y devolución:** usuario autenticado anula venta completa; se registra dinero realmente devuelto, incluso por otro medio, y se impiden dobles efectos.
 17. **Inventario:** producto apto regresa a disponible y no apto queda fuera de stock vendible, ambos trazables.
 18. **Exportaciones:** historial global, estado de cuenta por cliente, migración y ventas CF generan **XLSX y PDF** con filtros, importes, totales, fechas y estados correctos.
 19. **Integridad:** fallos de red, concurrencia o reintentos no duplican pedido, venta, cobro, devolución ni inventario.
@@ -242,7 +244,7 @@ Un ajuste que aumente el saldo Q150.00 tampoco significa que hubo una nueva vent
 - Reconstruir compras y abonos históricos anteriores a la apertura.
 - **Importar XLSX** en esta primera entrega: la importación inicial será **CSV** (aunque **sí se exportará a Excel .xlsx y PDF** desde el inicio).
 - Segundas migraciones de apertura, saldos a favor, crédito bajo CF y devoluciones parciales.
-- Sistema general de roles (excepto autorización administrativa mínima sobre Identity).
+- Sistema general de roles y nuevos permisos.
 - WhatsApp automatizado, portal público de estado de cuenta, FEL y contabilidad/caja completa.
 - Rediseños fuera de las integraciones financieras indispensables.
 
@@ -250,13 +252,13 @@ Un ajuste que aumente el saldo Q150.00 tampoco significa que hubo una nueva vent
 
 ### 10.1 Funcionalmente aprobadas
 
-Quedan aprobadas las reglas descritas en **§2–§9**: una migración única con CSV y corte automático, sin saldo a favor; ajustes auditados solo por administradores; CF predeterminado con datos opcionales; cobro completo/mixto con cambio; solicitud de anulación por vendedor y aprobación administrativa; devolución completa real y clasificación apto/no apto; exportación XLSX/PDF en la primera entrega.
+Quedan aprobadas las reglas descritas en **§2–§9**: una migración única con CSV y corte automático, sin saldo a favor; ajustes auditados por cualquier usuario autenticado; CF predeterminado con datos opcionales; cobro completo/mixto con cambio; solicitud y decisión de anulación por usuarios autenticados; devolución completa real y clasificación apto/no apto; exportación XLSX/PDF en la primera entrega.
 
 ### 10.2 Definir durante el diseño técnico (sin cambiar silenciosamente reglas comerciales)
 
 1. Representación de CF en persistencia, relaciones de Pedido/Venta, cobro asociado a cada venta y control transaccional del scanner.
 2. Entidades/estados de lote único, movimiento de apertura, ajustes, reversiones elegibles, solicitud y anulación de venta, devolución efectiva y condición de inventario.
-3. Mecanismo mínimo seguro para designar cuentas administradoras sobre Identity; permisos de consulta separados y controles de backend, sin implementar aún roles generales.
+3. Autenticación Identity real y controles de backend, sin concesión administrativa temporal ni roles nuevos en este alcance.
 4. Plantilla CSV exacta, conciliación y manejo de coincidencias de clientes; bloqueos ante actividad financiera preexistente.
 5. Reportes y archivos XLSX/PDF: campos, formato, bibliotecas, filtros, rendimiento, seguridad y modo de descarga.
 6. Reglas de precisión/redondeo, fecha efectiva frente a fecha de registro y recuperación de efectos externos que no puedan ejecutarse en una sola transacción (p. ej. reembolso bancario).
@@ -269,7 +271,7 @@ Si aparece un caso comercial no cubierto, **documentarlo y pedir una decisión a
 
 1. **Diseño técnico primero:** revisar AGENTS.md, código y pruebas actuales de saldos, pagos, Identity, inventario, pedidos, scanner y reportes; aprobar entidades, estados, permisos, transacciones y casos de error antes de migraciones.
 2. **Base financiera + migración única:** unificar saldos, preparar carga manual/CSV, validar y confirmar atómicamente con corte único y cierre definitivo.
-3. **Movimientos y Ajustes:** historial global, ajustes, reversión elegible, auditoría y permisos administrativos.
+3. **Movimientos y Ajustes:** historial global, ajustes, reversión elegible, auditoría y autenticación Identity.
 4. **CF en Venta Directa:** selección con nombre opcional, cliente existente, pagos mixtos, cambio y operación atómica de venta.
 5. **Anulaciones CF:** solicitud, aprobación/rechazo, devolución real y retorno de inventario apto/no apto.
 6. **Exportación XLSX y PDF:** de las cuatro vistas definidas; incluirla en la **primera entrega**, no dejarla como mejora posterior.

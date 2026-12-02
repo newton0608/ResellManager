@@ -86,7 +86,7 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
     }
 
     public Task<ServiceResult<AnulacionCFDto>> SolicitarAnulacionAsync(int ventaId,string motivo,string clave,CancellationToken ct=default)
-        => EjecutarAsync(clave,new{Operacion="solicitar-cf",ventaId,motivo},false,async actor=>
+        => EjecutarAsync(clave,new{Operacion="solicitar-cf",ventaId,motivo},async actor=>
         {
             if(string.IsNullOrWhiteSpace(motivo)||motivo.Length>1000) return (null,"Motivo obligatorio de hasta 1000 caracteres.");
             var venta=await db.Ventas.Include(x=>x.Pedido).Include(x=>x.Detalles).SingleOrDefaultAsync(x=>x.Id==ventaId,ct);
@@ -97,7 +97,7 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
         },ct);
 
     public Task<ServiceResult<AnulacionCFDto>> DecidirAsync(Guid id,bool aprobar,string motivo,string clave,CancellationToken ct=default)
-        => EjecutarAsync(clave,new{Operacion="decidir-cf",id,aprobar,motivo},true,async actor=>
+        => EjecutarAsync(clave,new{Operacion="decidir-cf",id,aprobar,motivo},async actor=>
         {
             var a=await CargarAsync(id,ct);
             if(a is null||a.Estado!=EstadoAnulacionCF.Pendiente) return (null,"La solicitud no está pendiente.");
@@ -107,7 +107,7 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
         },ct);
 
     public Task<ServiceResult<AnulacionCFDto>> RegistrarDevolucionAsync(DevolucionCFInput input,CancellationToken ct=default)
-        => EjecutarAsync(input.Clave,new{Operacion="reembolso-cf",input},true,async actor=>
+        => EjecutarAsync(input.Clave,new{Operacion="reembolso-cf",input},async actor=>
         {
             var a=await CargarAsync(input.AnulacionId,ct);
             if(a is null||a.Estado!=EstadoAnulacionCF.Aprobada) return(null,"La anulación debe estar aprobada.");
@@ -120,7 +120,7 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
         },ct);
 
     public Task<ServiceResult<AnulacionCFDto>> RecibirAsync(Guid id,int unidadId,bool apta,string observacion,string clave,CancellationToken ct=default)
-        => EjecutarAsync(clave,new{Operacion="recibir-cf",id,unidadId,apta,observacion},true,async actor=>
+        => EjecutarAsync(clave,new{Operacion="recibir-cf",id,unidadId,apta,observacion},async actor=>
         {
             var a=await CargarAsync(id,ct);
             if(a is null||a.Estado!=EstadoAnulacionCF.Aprobada) return(null,"La anulación debe estar aprobada.");
@@ -132,7 +132,7 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
         },ct);
 
     public Task<ServiceResult<AnulacionCFDto>> CompletarAsync(Guid id,string clave,CancellationToken ct=default)
-        => EjecutarAsync(clave,new{Operacion="completar-cf",id},true,async actor=>
+        => EjecutarAsync(clave,new{Operacion="completar-cf",id},async actor=>
         {
             var a=await CargarAsync(id,ct);
             if(a is null||a.Estado!=EstadoAnulacionCF.Aprobada) return(null,"La anulación no está aprobada o ya fue completada.");
@@ -143,10 +143,10 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
             a.Estado=EstadoAnulacionCF.Completada;a.CompletadaUtc=reloj.GetUtcNow().UtcDateTime;return(a,null);
         },ct);
 
-    private async Task<ServiceResult<AnulacionCFDto>> EjecutarAsync(string clave,object contenido,bool admin,
+    private async Task<ServiceResult<AnulacionCFDto>> EjecutarAsync(string clave,object contenido,
         Func<CuentaOperativa,Task<(AnulacionCF? Anulacion,string? Error)>> operacion,CancellationToken ct)
     {
-        if(await acceso.ObtenerAsync(ct) is not {} actor||admin&&!actor.Administrador) return ServiceResult<AnulacionCFDto>.Failure("Acceso no autorizado.");
+        if(await acceso.ObtenerAsync(ct) is not {} actor) return ServiceResult<AnulacionCFDto>.Failure("Acceso no autorizado.");
         if(!FinanzasService.ClaveValida(clave)) return ServiceResult<AnulacionCFDto>.Failure("Clave inválida.");
         await using var tx=await db.Database.BeginTransactionAsync(ct);
         var huella=FinanzasService.Huella(new{contenido,actor.UsuarioId});var previo=await db.ComandosFinancieros.AsNoTracking().SingleOrDefaultAsync(x=>x.Clave==clave,ct);

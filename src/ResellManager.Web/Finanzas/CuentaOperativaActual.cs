@@ -5,7 +5,7 @@ using ResellManager.Application.Interfaces;
 
 namespace ResellManager.Web.Finanzas;
 
-// Identity autentica; la lista de IDs permite una concesión explícita sin crear roles generales.
+// Identity autentica todas las operaciones; la lista de IDs solo concede acceso administrativo a costos.
 public sealed class CuentaOperativaActual(AuthenticationStateProvider estado, IHttpContextAccessor contexto,
     IConfiguration configuracion, UserManager<IdentityUser> usuarios) : ICuentaOperativa
 {

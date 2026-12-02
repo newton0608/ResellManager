@@ -203,3 +203,22 @@ La importación e impresión físicas del **archivo actualizado** con vinculaci�
 - `tests/ResellManager.Tests/ProductosOperacionesTests.cs`
 - `tests/etiquetas-codigos.browser.mjs`
 - `tests/finanzas-productos.browser.mjs`
+
+
+## Retirada de autorización administrativa temporal — 02/12/2026, Guatemala
+
+Base de trabajo `2f7d93e8fdb9742767a8f82a1e2b26d97c21eca9`, en la misma rama `feature/movimientos-ajustes-cf-productos`, inicialmente limpia. Las referencias locales `origin/develop` y `origin/main` coinciden en `687dd2a`; la rama tiene 17 commits adicionales. El fetch no pudo escribir `FETCH_HEAD` porque los metadatos del worktree están fuera de las rutas escribibles; la consulta remota posterior también falló por resolución DNS. La base remota actual no quedó verificada.
+
+Cualquier cuenta Identity autenticada puede preparar/confirmar apertura, ajustar/revertir y completar el flujo de anulación CF, incluidas sus exportaciones. Se conserva la autenticación real, el actor de auditoría, la apertura única y el bloqueo por ventas/pagos/movimientos previos, las validaciones monetarias, los estados y las transacciones. `AdministradorId` conserva el nombre persistido y registra al responsable de la decisión. La lista `SeguridadOperaciones:AdministradoresIds` mantiene su efecto sobre costos; no se modificaron otras autorizaciones ni se añadieron roles, permisos, modelos o migraciones. Las comprobaciones administrativas anteriores de este registro son evidencia histórica, sustituidas para el alcance financiero indicado por el [contrato vigente](../modules/operaciones-financieras-y-productos.md#autorización-y-acceso).
+
+Validación de esta actualización:
+
+- Compilación de la solución con .NET SDK 10.0.115, un proceso MSBuild y reutilización de nodos desactivada: **0 advertencias y 0 errores**. La invocación inicial paralela terminó sin diagnóstico útil; la ejecución con un proceso sí completó la compilación.
+- La invocación estándar de pruebas del área con `dotnet test` abortó antes de ejecutar casos por `SocketException (13): Permission denied` en la comunicación local de VSTest. Se utilizó un ejecutor temporal basado en `XunitFrontController` 2.5.3, sin sockets, con máximo cuatro hilos, conservando fixtures, descubrimiento, teorías y aserciones de xUnit. No se cambió el proyecto ni se añadieron dependencias. El host web de pruebas usa su servidor en memoria y una raíz de contenido explícita; los primeros intentos del ejecutor fallaron por ubicación/raíz del host, antes de corregir su configuración temporal.
+- Área de finanzas, CF, autenticación web, concurrencia y costos: **64 correctas, 0 fallidas y 0 omitidas**. Se verifican operación sin concesión administrativa, identidad en auditoría, rechazo anónimo, exportaciones privadas XLSX/PDF, unicidad de apertura, bloqueo por cada tipo de actividad previa y conservación de restricciones de costos. Las dos comprobaciones adicionales de actor real en petición/circuito se incluyen en la regresión posterior.
+- Regresión completa con el mismo ejecutor xUnit temporal, sobre los binarios de la compilación final: **1156 correctas, 0 fallidas y 0 omitidas**, sin errores del framework, en 162 segundos. Incluye recuperación del actor Identity real sin concesión administrativa tanto desde petición HTTP como desde circuito.
+- JavaScript: **8 archivos de pruebas correctos**, sin fallos. El script de QA financiero también pasa la comprobación de sintaxis.
+- El QA de navegador móvil/escritorio no pudo iniciar: el entorno deniega abrir un puerto local (`listen EPERM` en `127.0.0.1`). El script se adaptó para recorrer apertura, ajuste/reversión, anulación CF y ocho exportaciones sin IDs administrativos, y activar esa configuración únicamente al comenzar la regresión de costos. Esta actualización no acredita un circuito real ni validación visual responsive; quedan pendientes en un entorno con puertos locales disponibles.
+- No se modificaron estilos ni assets generados. Las cuentas y bases usadas por las pruebas son sintéticas. No se hizo push, merge ni despliegue. El worktree no permite escribir los metadatos Git externos: los cambios quedan sin commit local.
+
+Evidencia local ignorada por Git: `.artifacts/autorizacion-20261202/` conserva compilación final, aborto estándar de VSTest, resultados del área y regresión xUnit, pruebas JS, intento de QA y código del ejecutor temporal. Diff completo, enlaces locales de los documentos afectados y `git diff --check` revisados.

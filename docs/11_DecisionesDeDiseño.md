@@ -354,7 +354,7 @@ marcadas como análisis; un agente no las transforma en reglas aprobadas.
 
 El saldo sigue derivado e incorpora apertura global única y ajustes/reversiones inmutables. CF conserva pedido técnico y ausencia de cliente, con datos ocasionales en la venta y cobros propios; pedido, venta, inventario y cobros se confirman de forma atómica e idempotente. Su anulación completa distingue decisión, dinero efectivamente devuelto y recepción de mercancía apta/no apta.
 
-La autorización sensible utiliza IDs Identity configurados explícitamente, sin privilegios por defecto. Un sistema general de roles y administración de usuarios permanece como IDEA futura; esta entrega no lo diseña.
+Desde el 02/12/2026, apertura, ajustes/reversiones y anulación CF con sus exportaciones requieren autenticación Identity real y conservan actor responsable, sin concesión administrativa temporal. Los IDs Identity configurados explícitamente se mantienen para corregir o migrar costos, sin privilegios por defecto. Un sistema general de roles y administración de usuarios permanece como IDEA futura; esta entrega no lo diseña.
 
 El costo conocido/desconocido es explícito. Las notas de costo real conservan snapshots y habilitan informes originales/revisados con corte UTC. Q0 históricos solo se convierten mediante alcance revisado, respaldo verificado e historial idempotente. La corrección de costo no modifica la deuda del cliente.
 

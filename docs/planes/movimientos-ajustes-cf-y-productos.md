@@ -9,6 +9,8 @@ El objetivo principal es incorporar la apertura de cartera, Movimientos y Ajuste
 
 Las reglas funcionales aprobadas están en [Movimientos, Ajustes, Saldos Iniciales y CF](../modules/requisitos-movimientos-ajustes-y-consumidor-final.md) y [Productos, Catálogo, Etiquetas y Costos](../modules/requisitos-productos-catalogo-etiquetas-costos.md). Los paquetes siguientes desarrollan esas reglas; las elecciones de persistencia indicadas como propuestas se concretarán en el diseño técnico.
 
+**Estado posterior 02/12/2026:** implementada la retirada de autorización administrativa temporal para apertura, ajustes/reversiones, anulación CF y sus exportaciones. Los paquetes siguientes conservan el plan original; sus menciones de administradores, separación de solicitante/aprobador y designación por IDs quedan sustituidas para ese alcance por autenticación Identity real y auditoría. La concesión por IDs y su preparación operativa se conservan solo para costos. [Acceso vigente](../modules/operaciones-financieras-y-productos.md#autorización-y-acceso).
+
 ## Punto de partida
 
 | Comportamiento actual | Consecuencia para la implementación |

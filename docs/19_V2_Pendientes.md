@@ -172,7 +172,7 @@ La exportación avanzada no es requisito para la primera entrega de V2.2 y puede
 
 ## Devoluciones y cambios
 
-La anulación completa CF está implementada en rama con autorización, reembolsos y recepción apta/no apta. Siguen pendientes los cambios, devoluciones parciales y de otras ventas; el flujo futuro debe complementar el existente.
+La anulación completa CF está implementada en rama con autenticación Identity, reembolsos y recepción apta/no apta. Siguen pendientes los cambios, devoluciones parciales y de otras ventas; el flujo futuro debe complementar el existente.
 
 Debe preservar:
 
@@ -267,7 +267,7 @@ Si el negocio evoluciona a varios trabajadores o usuarios:
 - restringir operaciones según permisos;
 - mantener trazabilidad de quién realizó operaciones importantes cuando aporte valor real.
 
-El sistema general de roles sigue como IDEA futura sin diseño en esta entrega. Las operaciones financieras sensibles ya utilizan una lista explícita de IDs Identity administradores en backend; esa autorización mínima no completa este módulo general.
+El sistema general de roles sigue como IDEA futura sin diseño en esta entrega. Desde el 02/12/2026, apertura, ajustes/reversiones y anulación CF con sus exportaciones permiten cualquier cuenta Identity autenticada, sin autorización administrativa temporal. La lista explícita de IDs Identity administradores se conserva solo para corregir o migrar costos; no completa este módulo general.
 
 ## Robustez de Venta Directa
 

@@ -9,7 +9,7 @@ namespace ResellManager.Tests;
 public sealed class VentaCFTests
 {
     private sealed class Reloj : TimeProvider { public override DateTimeOffset GetUtcNow()=>new(2026,11,22,18,0,0,TimeSpan.Zero); }
-    private static VentaDirectaService Servicio(TestDatabase t,bool admin=true)=>new(t.Db,new FinanzasTests.Acceso(admin),new Reloj());
+    private static VentaDirectaService Servicio(TestDatabase t)=>new(t.Db,new FinanzasTests.Acceso(false,"operador-cf"),new Reloj());
     private static VentaDirectaInput Input(int unidad,decimal precio=500,string clave="venta-cf")=>new(clave,new(2026,11,22),null,"Ana",null,
         [new DetalleVentaInput(unidad,null,null,precio,null)],[new(MetodoPago.Efectivo,300,400),new(MetodoPago.Transferencia,200,200)]);
     [Fact]
@@ -39,9 +39,8 @@ public sealed class VentaCFTests
     public async Task CF_Anulacion_AprobacionNoPresumeDevolucion_ClasificaInventario()
     {
         await using var t=await TestDatabase.CreateAsync();var u=await t.CrearUnidadDisponibleAsync("CF-ANULA");var s=Servicio(t);var venta=(await s.RegistrarAsync(Input(u.Id))).Value!;
-        var vendedor=Servicio(t,false);var solicitud=await vendedor.SolicitarAnulacionAsync(venta.Id,"Devolución aceptada","solicitud");Assert.True(solicitud.IsSuccess);
+        var vendedor=Servicio(t);var solicitud=await vendedor.SolicitarAnulacionAsync(venta.Id,"Devolución aceptada","solicitud");Assert.True(solicitud.IsSuccess);
         var id=solicitud.Value!.Id;Assert.Equal(EstadoVenta.Registrada,(await t.Db.Ventas.SingleAsync()).Estado);
-        Assert.False((await vendedor.DecidirAsync(id,true,"Aprobada","sin-permiso")).IsSuccess);
         Assert.True((await s.DecidirAsync(id,true,"Aprobada por negocio","aprobar")).IsSuccess);
         Assert.False((await s.CompletarAsync(id,"prematuro")).IsSuccess);
         Assert.True((await s.RegistrarDevolucionAsync(new(id,"reembolso",500,MetodoPago.Deposito,new(2026,11,22),"Constancia sintética"))).IsSuccess);
@@ -53,7 +52,39 @@ public sealed class VentaCFTests
         Assert.Equal(EstadoUnidadInventario.NoApta,(await t.Db.UnidadesInventario.SingleAsync()).Estado);
         Assert.Equal(EstadoVenta.Cancelada,(await t.Db.Ventas.SingleAsync()).Estado);Assert.Equal(1,await t.Db.DevolucionesDineroCF.CountAsync());
         Assert.Equal(2,await t.Db.CobrosVenta.CountAsync());
+        var anulacion=await t.Db.AnulacionesCF.SingleAsync();
+        Assert.Equal("operador-cf",anulacion.SolicitanteId); Assert.Equal("operador-cf",anulacion.AdministradorId);
+        Assert.Equal("operador-cf",(await t.Db.Ventas.SingleAsync()).CanceladaPor);
+        Assert.All(await t.Db.DevolucionesDineroCF.ToListAsync(),x=>Assert.Equal("operador-cf",x.UsuarioId));
+        Assert.All(await t.Db.RecepcionesDevolucionCF.ToListAsync(),x=>Assert.Equal("operador-cf",x.UsuarioId));
+        Assert.All(await t.Db.ComandosFinancieros.ToListAsync(),x=>Assert.Equal("operador-cf",x.UsuarioId));
     }
+    [Fact]
+    public async Task CF_SinSesion_NoOperaConsultaNiExportaAnulacionValida()
+    {
+        await using var t=await TestDatabase.CreateAsync();var u=await t.CrearUnidadDisponibleAsync("CF-ACCESO");var s=Servicio(t);
+        var venta=(await s.RegistrarAsync(Input(u.Id))).Value!;
+        var solicitud=(await s.SolicitarAnulacionAsync(venta.Id,"Solicitud","solicitar")).Value!;
+        var anonimo=new VentaDirectaService(t.Db,new FinanzasTests.Acceso(false,null),new Reloj());
+        Assert.False((await anonimo.DecidirAsync(solicitud.Id,true,"Decisión","decidir-anonimo")).IsSuccess);
+        Assert.Equal(EstadoAnulacionCF.Pendiente,(await t.Db.AnulacionesCF.SingleAsync()).Estado);
+        Assert.True((await s.DecidirAsync(solicitud.Id,true,"Aprobada","aprobar")).IsSuccess);
+        var comandos=await t.Db.ComandosFinancieros.CountAsync();
+        Assert.False((await anonimo.RevisarAsync(Input(u.Id))).IsSuccess);
+        Assert.False((await anonimo.RegistrarAsync(Input(u.Id))).IsSuccess);
+        Assert.False((await anonimo.SolicitarAnulacionAsync(venta.Id,"Solicitud","solicitar-anonimo")).IsSuccess);
+        Assert.False((await anonimo.RegistrarDevolucionAsync(new(solicitud.Id,"reembolso-anonimo",500,MetodoPago.Efectivo,new(2026,11,22),"Constancia"))).IsSuccess);
+        Assert.False((await anonimo.RecibirAsync(solicitud.Id,u.Id,true,"Apta","recibir-anonimo")).IsSuccess);
+        Assert.False((await anonimo.CompletarAsync(solicitud.Id,"completar-anonimo")).IsSuccess);
+        Assert.False((await anonimo.AnulacionesAsync()).IsSuccess);
+        Assert.False((await anonimo.CobrosAsync(venta.Id)).IsSuccess);
+        foreach(var formato in new[]{"xlsx","pdf"}) Assert.False((await anonimo.ExportarAsync(formato,new())).IsSuccess);
+        Assert.Equal(comandos,await t.Db.ComandosFinancieros.CountAsync());
+        Assert.Empty(await t.Db.DevolucionesDineroCF.ToListAsync()); Assert.Empty(await t.Db.RecepcionesDevolucionCF.ToListAsync());
+        Assert.Equal(EstadoVenta.Registrada,(await t.Db.Ventas.SingleAsync()).Estado);
+        Assert.Equal(EstadoUnidadInventario.Vendida,(await t.Db.UnidadesInventario.SingleAsync()).Estado);
+    }
+
     [Fact]
     public async Task CF_RechazoConservaVentaYCobros_SinEfectos()
     {

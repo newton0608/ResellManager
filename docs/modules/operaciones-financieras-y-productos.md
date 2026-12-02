@@ -6,9 +6,9 @@ Esta ampliación incorpora apertura de cartera, ajustes auditables y venta a Con
 
 ## Autorización y acceso
 
-Las cuentas Identity autenticadas conservan las operaciones comerciales existentes y pueden consultar movimientos, vender, solicitar una anulación y operar productos y etiquetas. Confirmar apertura, ajustar, revertir, decidir una anulación, registrar sus efectos y corregir o migrar costos exige autorización administrativa explícita en backend.
+Desde el ajuste del 02/12/2026, cualquier cuenta Identity autenticada puede preparar/confirmar la apertura única, consultar movimientos, ajustar y revertir ajustes, solicitar/decidir anulaciones CF, registrar sus reembolsos y recepciones y completarlas. También puede exportar apertura, movimientos, estado de cuenta y ventas CF en XLSX/PDF. Estas operaciones no dependen de una concesión administrativa ni de configuración adicional; mantienen las validaciones financieras, estados, transacciones e idempotencia existentes. Las demás autorizaciones no cambian: corregir o migrar costos sigue exigiendo autorización administrativa explícita en backend.
 
-`SeguridadOperaciones:AdministradoresIds` es una lista de identificadores exactos de cuentas Identity existentes, obtenidos por el responsable de administración mediante las herramientas de Identity. En variables de entorno se representa como `SeguridadOperaciones__AdministradoresIds__0`, `__1`, etc. No se concede permiso a la primera cuenta, por correo coincidente ni a todos los usuarios por defecto. La comprobación consulta el usuario existente y la configuración vigente; un ámbito sin petición o circuito autenticado devuelve acceso denegado.
+`SeguridadOperaciones:AdministradoresIds` se conserva exclusivamente para las operaciones administrativas de costos. Es una lista de identificadores exactos de cuentas Identity existentes, obtenidos por el responsable de administración mediante las herramientas de Identity. En variables de entorno se representa como `SeguridadOperaciones__AdministradoresIds__0`, `__1`, etc. No se concede permiso a la primera cuenta, por correo coincidente ni a todos los usuarios por defecto. La autenticación consulta el usuario Identity existente y exige identificador de cuenta y sesión reales; un ámbito sin petición o circuito autenticado devuelve acceso denegado. Solo costos comprueba además la concesión configurada.
 
 La configuración se proporciona fuera del repositorio. No se incluye un sistema general de roles, permisos configurables o administración de usuarios. Las exportaciones requieren sesión, verifican acceso en servidor y responden sin caché; los identificadores de responsables proceden de la cuenta autenticada, nunca del formulario.
 
@@ -20,7 +20,7 @@ La plantilla es UTF-8 con encabezado `clienteId,telefono,nombre,apellido,deuda,o
 
 Se coteja ID cuando se proporciona; en otro caso se busca teléfono normalizado a dígitos. Las coincidencias ambiguas requieren un ID explícito. Nombres coincidentes no fusionan clientes. Se validan teléfono, nombre, importes y longitudes, y se rechazan clientes/teléfonos duplicados en el lote. Q0 se omite; los importes negativos o con más de dos decimales no pueden confirmarse.
 
-La confirmación exige la versión exacta del borrador, filas resueltas, permiso y ausencia de actividad financiera previa. La existencia de ventas, pagos o movimientos bloquea la operación. El corte es el día de confirmación en Guatemala y se conserva la hora UTC, autor, versión del lote y referencia por fila. El saldo inicial se identifica como «Saldo inicial / Deuda anterior a ResellManager».
+La confirmación exige la versión exacta del borrador, filas resueltas, autenticación y ausencia de actividad financiera previa. La existencia de ventas, pagos o movimientos bloquea la operación. El corte es el día de confirmación en Guatemala y se conserva la hora UTC, autor, versión del lote y referencia por fila. El saldo inicial se identifica como «Saldo inicial / Deuda anterior a ResellManager».
 
 Apertura, movimientos, clientes nuevos y resultado idempotente se confirman juntos. Una apertura confirmada no puede editarse ni repetirse; una corrección posterior utiliza ajustes. La migración no crea compras, pedidos, ventas, cobros ni inventario. Que el negocio haya informado ausencia de ventas y abonos no sustituye la comprobación del servidor.
 
@@ -48,7 +48,9 @@ Se conservan scanner, búsqueda manual, lotes por acción y selección de unidad
 
 ## Anulación completa CF
 
-La venta permite solicitar una anulación; `/ventas/anulaciones-cf` reúne las últimas solicitudes y enlaza cada venta. La solicitud guarda motivo, fecha y responsable. Pendiente o rechazada no cambia venta, cobros ni inventario. Una solicitud aprobada registra administrador y motivo, sin presumir que el dinero ya se devolvió.
+La venta permite solicitar una anulación; `/ventas/anulaciones-cf` reúne las últimas solicitudes y enlaza cada venta. La solicitud guarda motivo, fecha y responsable. Pendiente o rechazada no cambia venta, cobros ni inventario. Una solicitud aprobada registra responsable autenticado y motivo, sin presumir que el dinero ya se devolvió.
+
+El campo persistido y del DTO `AdministradorId` conserva su nombre por compatibilidad y registra la cuenta autenticada que decide, sin implicar rol ni permiso administrativo. No se exige una cuenta distinta entre solicitud y decisión.
 
 La devolución efectiva guarda importe, método, fecha, hora de registro, referencia y responsable. Puede usar un medio distinto al cobro original; los registros no pueden superar lo pendiente. La anulación completa conserva los cobros originales y la trazabilidad de cada reembolso.
 
@@ -118,6 +120,6 @@ La conversión de Q0 históricos utiliza un alcance explícito de unidades, admi
 
 Historial global, estado de cuenta por cliente, apertura y ventas CF incluyen XLSX y PDF en esta entrega. La consulta exportada usa los filtros aplicados y no la página visible. El historial y el reporte CF limitan el conjunto a 100,000 registros; si se excede, solicitan acotar filtros en vez de truncar silenciosamente. Los textos de usuario se escriben como texto de Excel, nunca como fórmulas.
 
-Las pruebas del área cubren apertura, abonos, ajustes, reversión, permisos, doble comando desde conexiones independientes, atomicidad CF, solicitudes/reembolsos/recepciones, costos y cortes históricos, filtros, variantes y formatos de exportación. La regresión recorre migraciones EF reales y conserva los casos históricos como evidencia de sus contratos anteriores, adaptando los que verificaban reglas sustituidas explícitamente.
+Las pruebas del área cubren apertura, abonos, ajustes, reversión, acceso autenticado sin concesión administrativa, rechazo de anónimos, doble comando desde conexiones independientes, atomicidad CF, solicitudes/reembolsos/recepciones, costos y cortes históricos, filtros, variantes y formatos de exportación. La regresión recorre migraciones EF reales y conserva los casos históricos como evidencia de sus contratos anteriores, adaptando los que verificaban reglas sustituidas explícitamente.
 
 El [registro de validación](../auditorias/movimientos-ajustes-cf-productos-20261123.md) recoge las pruebas técnicas y comprobaciones responsive de esta implementación. Permanecen como límites operativos la prueba física del scanner con etiquetas nuevas, impresora/NIIMBOT y la ejecución revisada de la migración de costos sobre la población real. Al cerrar se debe revisar expresamente la API pública y los enlaces directos a fichas agotadas, según REG-AC-02.

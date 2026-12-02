@@ -19,7 +19,7 @@ public sealed class FinanzasTests
         public Task<CuentaOperativa?> ObtenerAsync(CancellationToken ct = default) => Task.FromResult(id is null ? null : new CuentaOperativa(id, admin));
     }
     private sealed class Reloj : TimeProvider { public override DateTimeOffset GetUtcNow() => new(2026, 11, 22, 1, 0, 0, TimeSpan.Zero); }
-    private static FinanzasService Crear(ResellManagerDbContext db, bool admin = true) => new(db, new Acceso(admin), new Reloj());
+    private static FinanzasService Crear(ResellManagerDbContext db) => new(db, new Acceso(false, "operador-finanzas"), new Reloj());
     private static FilaAperturaInput Fila(TestDatabase t, decimal importe = 1250) => new(t.Cliente.Id, t.Cliente.Telefono, t.Cliente.Nombres, null, importe);
 
     [Fact]
@@ -47,21 +47,33 @@ public sealed class FinanzasTests
         var historial = await f.ConsultarAsync(new(t.Cliente.Id)); Assert.True(historial.IsSuccess, historial.ErrorMessage);
         Assert.Equal(950, historial.Value!.SaldoActual); Assert.Equal(950, historial.Value.Filas.Sum(x=>x.Importe));
         Assert.Equal(4, historial.Value.Filas.Count);
+        Assert.Equal("operador-finanzas", c.Value.UsuarioId);
+        Assert.True((await f.AperturaAsync()).IsSuccess);
+        Assert.True((await f.RevisarAjusteAsync(t.Cliente.Id,1)).IsSuccess);
+        Assert.All(await t.Db.MovimientosCuenta.ToListAsync(), x => Assert.Equal("operador-finanzas", x.UsuarioId));
+        Assert.All(await t.Db.ComandosFinancieros.ToListAsync(), x => Assert.Equal("operador-finanzas", x.UsuarioId));
+        foreach (var formato in new[] { "xlsx", "pdf" })
+            Assert.True((await f.ExportarAsync("apertura",formato,new())).IsSuccess);
         Assert.Empty(await t.Db.Ventas.ToListAsync()); Assert.Empty(await t.Db.Pedidos.ToListAsync());
     }
 
-    [Theory]
-    [InlineData("sin-admin")]
-    [InlineData(null)]
-    public async Task Finanzas_PermisosSeVerificanEnServicios(string? id)
+    [Fact]
+    public async Task Finanzas_SinSesion_NoConsultaOperaNiExporta()
     {
-        await using var t = await TestDatabase.CreateAsync(); var f = new FinanzasService(t.Db,new Acceso(false,id),TimeProvider.System);
+        await using var t = await TestDatabase.CreateAsync(); var f = new FinanzasService(t.Db,new Acceso(false,null),TimeProvider.System);
+        Assert.False((await f.AperturaAsync()).IsSuccess);
+        Assert.False((await f.ConsultarAsync(new())).IsSuccess);
+        Assert.False((await f.RevisarAjusteAsync(t.Cliente.Id,1)).IsSuccess);
         Assert.False((await f.PrepararAsync([Fila(t)])).IsSuccess);
         Assert.False((await f.PrepararCsvAsync("texto")).IsSuccess);
         Assert.False((await f.ConfirmarAsync(Guid.NewGuid(),"key")).IsSuccess);
         Assert.False((await f.AjustarAsync(new(t.Cliente.Id,1,"Motivo","key"))).IsSuccess);
         Assert.False((await f.RevertirAsync(Guid.NewGuid(),"Motivo","key")).IsSuccess);
-        Assert.False((await f.ExportarAsync("apertura","xlsx",new())).IsSuccess);
+        foreach (var informe in new[] { "apertura", "cliente", "movimientos" })
+            foreach (var formato in new[] { "xlsx", "pdf" })
+                Assert.False((await f.ExportarAsync(informe,formato,new(t.Cliente.Id))).IsSuccess);
+        Assert.Empty(await t.Db.AperturasCartera.ToListAsync());
+        Assert.Empty(await t.Db.ComandosFinancieros.ToListAsync());
         Assert.Empty(await t.Db.MovimientosCuenta.ToListAsync());
     }
 
@@ -90,6 +102,29 @@ public sealed class FinanzasTests
         await t.CrearVentaCatalogoAsync("PED-PREVIA","VEN-PREVIA");
         Assert.False((await f.ConfirmarAsync(p.Value!.Version,"actividad")).IsSuccess);
         Assert.Empty(await t.Db.MovimientosCuenta.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("venta")]
+    [InlineData("pago")]
+    [InlineData("movimiento")]
+    public async Task Finanzas_CuentaSinConcesion_ActividadPreviaBloqueaApertura(string actividad)
+    {
+        await using var t = await TestDatabase.CreateAsync(); var f = Crear(t.Db);
+        var p = await f.PrepararAsync([Fila(t)]);
+        Assert.True(p.IsSuccess);
+        if (actividad == "venta") await t.CrearVentaCatalogoAsync("PED-PREVIA", "VEN-PREVIA");
+        else if (actividad == "movimiento") Assert.True((await f.AjustarAsync(new(t.Cliente.Id,10,"Previo","previo"))).IsSuccess);
+        else
+        {
+            t.Db.Pagos.Add(new() { ClienteId=t.Cliente.Id, Fecha=new(2026,11,21), Monto=10, MetodoPago=MetodoPago.Efectivo });
+            await t.Db.SaveChangesAsync();
+        }
+        var r = await f.ConfirmarAsync(p.Value!.Version,"abrir-con-actividad");
+        Assert.False(r.IsSuccess); Assert.Contains("actividad financiera previa", r.ErrorMessage);
+        Assert.Null((await t.Db.AperturasCartera.SingleAsync()).ConfirmadaUtc);
+        Assert.False(await t.Db.MovimientosCuenta.AnyAsync(x=>x.Tipo==TipoMovimientoCuenta.Apertura));
+        Assert.False(await t.Db.ComandosFinancieros.AnyAsync(x=>x.Clave=="abrir-con-actividad"));
     }
 
     [Fact]

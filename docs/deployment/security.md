@@ -56,7 +56,7 @@ Existen `v1.0.0 → 3f2d264` y `v1.0.1 → 97da64e`, pero no prueban qué imagen
 
 ## Autorización financiera y exportaciones en rama
 
-La ampliación del 22/11/2026 exige IDs Identity administrativos explícitos para apertura, ajustes/reversiones, efectos de anulación CF y costos; no concede privilegios por defecto ni añade roles generales. Las descargas financieras son privadas y sin caché. Las pruebas usan datos sintéticos; esta implementación no acredita controles del VPS. Configuración y contratos en [operaciones financieras y productos](../modules/operaciones-financieras-y-productos.md#autorización-y-acceso).
+La ampliación del 22/11/2026 incorporó IDs Identity administrativos explícitos. Desde el 02/12/2026 esa concesión se exige únicamente para corregir o migrar costos: apertura, movimientos/ajustes y todo el flujo de anulación CF pueden operarse con cualquier cuenta Identity autenticada y existente, sin configuración administrativa. El actor de cada hecho se obtiene del contexto autenticado. Se conservan las validaciones financieras, estados y transacciones; no se añaden roles ni se modifican otras autorizaciones. Las descargas financieras son privadas y sin caché. Las pruebas usan datos sintéticos; esta implementación no acredita controles del VPS. Configuración y contratos en [operaciones financieras y productos](../modules/operaciones-financieras-y-productos.md#autorización-y-acceso).
 
 El detalle público admite fichas agotadas con evidencia de inventario recibido y agrega código interno comercial y variantes mínimas. Las listas mantienen disponibilidad. La revisión de campos e imágenes debe conservarse al ampliar esta superficie, según REG-AC-02 y el [contrato público](../25_CatalogoPublicoBackend.md).
 

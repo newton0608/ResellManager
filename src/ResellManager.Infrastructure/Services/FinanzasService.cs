@@ -29,7 +29,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     public async Task<ServiceResult<AperturaDto>> AperturaAsync(CancellationToken ct = default)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true }) return ServiceResult<AperturaDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is null) return ServiceResult<AperturaDto>.Failure("Inicia sesión para operar.");
         var lote = await db.AperturasCartera.AsNoTracking().SingleOrDefaultAsync(ct);
         if (lote is null) return ServiceResult<AperturaDto>.Ok(new(Guid.Empty, false, null, null, null, [], 0, false));
         var borrador = JsonSerializer.Deserialize<Borrador>(lote.FilasJson)!;
@@ -38,7 +38,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     public async Task<ServiceResult<AperturaDto>> PrepararCsvAsync(string csv, CancellationToken ct = default)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true }) return ServiceResult<AperturaDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is null) return ServiceResult<AperturaDto>.Failure("Inicia sesión para operar.");
         if (csv.Length > 1_000_000) return ServiceResult<AperturaDto>.Failure("El CSV excede 1 MB de texto.");
         try
         {
@@ -61,7 +61,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     public async Task<ServiceResult<AperturaDto>> PrepararAsync(IReadOnlyList<FilaAperturaInput> filas, CancellationToken ct = default)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true } actor) return ServiceResult<AperturaDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is not { } actor) return ServiceResult<AperturaDto>.Failure("Inicia sesión para operar.");
         if (filas.Count > 10000) return ServiceResult<AperturaDto>.Failure("Se permiten hasta 10,000 filas.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var lote = await db.AperturasCartera.SingleOrDefaultAsync(ct);
@@ -78,7 +78,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     public async Task<ServiceResult<AperturaDto>> ConfirmarAsync(Guid version, string clave, CancellationToken ct = default)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true } actor) return ServiceResult<AperturaDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is not { } actor) return ServiceResult<AperturaDto>.Failure("Inicia sesión para operar.");
         if (!ClaveValida(clave)) return ServiceResult<AperturaDto>.Failure("Clave de operación inválida.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var huella = Huella(new { Operacion = "apertura", version, actor.UsuarioId });
@@ -123,7 +123,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     public async Task<ServiceResult<ResultadoAjusteDto>> RevisarAjusteAsync(int clienteId, decimal importe, CancellationToken ct = default)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true }) return ServiceResult<ResultadoAjusteDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is null) return ServiceResult<ResultadoAjusteDto>.Failure("Inicia sesión para operar.");
         if (importe == 0 || !Moneda(importe) || !await db.Clientes.AnyAsync(x => x.Id == clienteId, ct)) return ServiceResult<ResultadoAjusteDto>.Failure("Cliente o importe inválido.");
         var saldo = await SaldoConsultas.CalcularAsync(db, clienteId, ct);
         return saldo + importe < 0 ? ServiceResult<ResultadoAjusteDto>.Failure("La operación produciría saldo a favor.")
@@ -135,7 +135,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     public async Task<ServiceResult<ResultadoAjusteDto>> RevertirAsync(Guid movimientoId, string motivo, string clave, CancellationToken ct = default)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true }) return ServiceResult<ResultadoAjusteDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is null) return ServiceResult<ResultadoAjusteDto>.Failure("Inicia sesión para operar.");
         var original = await db.MovimientosCuenta.AsNoTracking().SingleOrDefaultAsync(x => x.Id == movimientoId, ct);
         if (original is null || original.Tipo != TipoMovimientoCuenta.Ajuste)
             return ServiceResult<ResultadoAjusteDto>.Failure("Solo pueden revertirse ajustes; ventas, pagos y apertura requieren su proceso propio.");
@@ -144,7 +144,7 @@ public sealed class FinanzasService(ResellManagerDbContext db, ICuentaOperativa 
 
     private async Task<ServiceResult<ResultadoAjusteDto>> CambiarAsync(AjusteInput input, Guid? revierte, CancellationToken ct)
     {
-        if (await acceso.ObtenerAsync(ct) is not { Administrador: true } actor) return ServiceResult<ResultadoAjusteDto>.Failure("Acceso administrativo requerido.");
+        if (await acceso.ObtenerAsync(ct) is not { } actor) return ServiceResult<ResultadoAjusteDto>.Failure("Inicia sesión para operar.");
         if (input.Importe == 0 || !Moneda(input.Importe) || string.IsNullOrWhiteSpace(input.Motivo)
             || input.Motivo.Length > 1000 || input.Referencia?.Length > 200 || !ClaveValida(input.Clave))
             return ServiceResult<ResultadoAjusteDto>.Failure("Importe, motivo o clave inválidos. Usa hasta dos decimales.");

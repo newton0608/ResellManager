@@ -15,7 +15,7 @@ const address=`http://127.0.0.1:${port}`,db=resolve(artifacts,'qa.db');
 let app,browser,page,log='';const checks=[],errors=[];
 async function start(admin){
  app=spawn('dotnet',[resolve(root,'src/ResellManager.Web/bin/Debug/net10.0/ResellManager.Web.dll')],{
-  cwd:resolve(root,'src/ResellManager.Web'),env:{...process.env,ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:address,
+  cwd:resolve(root,'src/ResellManager.Web'),env:{...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('SeguridadOperaciones__'))),ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:address,
    ConnectionStrings__ResellManager:`Data Source=${db}`,AlmacenamientoImagenesProducto__DirectorioBase:resolve(artifacts,'productos'),
    AlmacenamientoComprobantes__DirectorioBase:resolve(artifacts,'comprobantes'),DataProtection__KeysPath:resolve(artifacts,'keys'),
    UsuarioInicial__Correo:'finanzas-qa@example.test',UsuarioInicial__Contrasena:'QaOnly!Finanzas22',
@@ -40,7 +40,6 @@ try{
  await start();
  // Solo lee el ID de la cuenta creada en esta DB de QA; no modifica Identity mediante SQL.
  const admin=execFileSync('python3',['-c','import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT Id FROM AspNetUsers").fetchone()[0])',db],{encoding:'utf8'}).trim();
- await stop();await start(admin);
  browser=await chromium.launch({headless:true,channel:process.env.SCANNER_BROWSER_CHANNEL||'chromium'});
  const context=await browser.newContext({viewport:{width:390,height:1000}});page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await open('/login');await fill('correo','finanzas-qa@example.test');await fill('contrasena','QaOnly!Finanzas22');await page.getByRole('button',{name:'Entrar',exact:true}).click();await expect(page).not.toHaveURL(/\/login/);
@@ -61,13 +60,22 @@ try{
  passed('Apertura global con corte automático y exportaciones reales XLSX/PDF');
  await open('/movimientos?cliente=1');await expect(page.getByText('Saldo actual global: Q 1,250.00')).toBeVisible();await views('movimientos');
  const ajuste=page.locator('section').filter({has:page.getByRole('heading',{name:'Crear ajuste',exact:true})});await field('Importe con signo en Q','-50',ajuste);await field('Motivo obligatorio','Corrección sintética',ajuste);await ajuste.getByRole('button',{name:'Revisar ajuste',exact:true}).click();await ajuste.getByRole('button',{name:'Confirmar operación',exact:true}).click();await expect(page.getByText('Saldo actual global: Q 1,200.00')).toBeVisible();passed('Ajuste revisado y confirmado en backend mantiene el saldo global');
+ await page.getByRole('button',{name:'Revertir ajuste',exact:true}).click();await field('Motivo obligatorio','Reversión sintética');await page.getByRole('button',{name:'Revisar ajuste',exact:true}).click();await page.getByRole('button',{name:'Confirmar operación',exact:true}).click();await expect(page.getByText('Saldo actual global: Q 1,250.00')).toBeVisible();
+ await field('Importe con signo en Q','-50');await field('Motivo obligatorio','Ajuste posterior a reversión');await page.getByRole('button',{name:'Revisar ajuste',exact:true}).click();await page.getByRole('button',{name:'Confirmar operación',exact:true}).click();await expect(page.getByText('Saldo actual global: Q 1,200.00')).toBeVisible();passed('Reversión accesible sin concesión administrativa conserva original y saldo');
  await open('/ventas/nueva?modo=directa');await expect(page.getByRole('radio',{name:'Consumidor Final (CF)',exact:true})).toBeChecked();await scan(2);await field('Nombre opcional','Comprador ocasional');
  await field('Importe aplicado Q','200');await field('Importe entregado Q','250');await page.getByRole('button',{name:'Revisar venta',exact:true}).click();await expect(page.locator('dialog[open]')).toContainText('Cambio: Q 50.00');await views('cf-revision');await page.getByRole('button',{name:'Confirmar venta',exact:true}).click();await expect(page).toHaveURL(/\/ventas\/\d+$/);await expect(page.getByRole('heading',{name:'Consumidor Final',exact:true})).toBeVisible();
- await field('Motivo de solicitud','Devolución completa sintética');await page.getByRole('button',{name:'Solicitar anulación completa',exact:true}).click();await field('Motivo de decisión','Aceptada por administrador');await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click();
+ await field('Motivo de solicitud','Devolución completa sintética');await page.getByRole('button',{name:'Solicitar anulación completa',exact:true}).click();await field('Motivo de decisión','Aceptada por operador autenticado');await page.getByRole('button',{name:'Aprobar solicitud',exact:true}).click();
  await field('Importe Q','200');await page.getByLabel('Método de devolución',{exact:true}).selectOption('Transferencia');await field('Referencia o constancia','QA devolución real simulada');await page.getByRole('button',{name:'Confirmar devolución efectuada',exact:true}).click();
  const unidades=await page.getByLabel('Unidad',{exact:true}).locator('option').evaluateAll(xs=>xs.map(x=>x.value).filter(x=>x!=='0'));assert.equal(unidades.length,2);
  for(let i=0;i<unidades.length;i++){await page.getByLabel('Unidad',{exact:true}).selectOption(unidades[i]);await page.getByLabel('Apta para reventa',{exact:true}).setChecked(i===0);await field('Condición y observación',i===0?'Apta, recibida':'Dañada, no apta');await page.getByRole('button',{name:'Confirmar artículo recibido',exact:true}).click();await expect(page.getByText(`Artículos recibidos ${i+1} de 2`,{exact:false})).toBeVisible();}
  await views('cf-anulacion');await page.getByRole('button',{name:'Finalizar anulación completa',exact:true}).click();await expect(page.getByRole('heading',{name:/Completada/})).toBeVisible();passed('CF con cambio y anulación aprobada, reembolso por otro método y recepción apta/no apta');
+ for(const informe of ['apertura','movimientos','cliente','ventas-cf']) for(const formato of ['xlsx','pdf']) {
+  const r=await context.request.get(`${address}/informes/${informe}/${formato}?cliente=1`);assert.equal(r.status(),200);assert.match(r.headers()['cache-control'],/no-store/);
+ }
+ await open('/costos?unidad='+unidades[0]);await expect(page.getByRole('button',{name:'Registrar nota de corrección',exact:true})).toHaveCount(0);
+ passed('Sin concesión administrativa: apertura, ajustes, anulación CF y ocho exportaciones; costos conserva su restricción');
+ // La concesión se activa solamente para la regresión de costos, fuera del cambio financiero.
+ await stop();await start(admin);
  await open('/costos?unidad='+unidades[0]);await field('Costo real Q','25');await field('Motivo','Costo real comprobado sintético');await page.getByLabel('Confirmo el costo real.',{exact:false}).check();await page.getByRole('button',{name:'Registrar nota de corrección',exact:true}).click();await expect(page.getByText(/Costo real comprobado sintético/)).toBeVisible();
  await page.getByRole('button',{name:'Consultar informe',exact:true}).click();await expect(page.getByText('Utilidad calculable:',{exact:false})).toBeVisible();await views('costos-informe');passed('Nota de costo e informe revisado con corte explícito');
  await open('/productos/etiquetas');await fill('producto-etiqueta','Producto financiero QA');await page.getByRole('button',{name:/Producto financiero QA/}).click();await page.getByRole('button',{name:'Agregar al lote',exact:true}).click();await expect(page.getByRole('spinbutton',{name:'Copias de Producto financiero QA',exact:true})).toHaveValue('1');await page.getByRole('button',{name:'Preparar y revisar etiquetas',exact:true}).click();await expect(page.getByRole('link',{name:'Descargar PDF',exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Exportar Excel para NIIMBOT',exact:true})).toBeVisible();await expect(page.getByText('Impresión física sin confirmar.',{exact:true})).toBeVisible();await views('etiquetas');passed('Etiquetas 50 × 30 mm con código corto, una fila por producto y confirmación física manual');
