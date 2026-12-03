@@ -120,6 +120,23 @@ public sealed class EtiquetasSeleccionTests
         await v.PaginaAsync("Preparar");Assert.Equal(2,await t.Db.LotesEtiquetas.CountAsync());
     }
 
+    [Fact]
+    public async Task ImpresionDirecta_PreparaUnaVez_ConservaSeleccionYCopias_EditarExigeOtroLote()
+    {
+        await using var t=await Datos();var otro=await t.CrearProductoAsync("PRO-000002");
+        await using var v=await Vista.Crear(t);
+        await v.Detectar("PRO-000001");await v.PaginaAsync("Agregar");await v.Copias(1,"5");
+        await v.PickerAsync("SeleccionarAsync",(await new ProductoService(t.Db).ObtenerPorIdAsync(otro.Id)).Value!);
+        await v.PaginaAsync("AbrirImpresionDirecta");var original=Assert.Single(await t.Db.LotesEtiquetas.ToListAsync()).Id;
+        await v.PaginaAsync("AbrirImpresionDirecta");
+        Assert.Equal(original,Assert.Single(await t.Db.LotesEtiquetas.ToListAsync()).Id);
+        Assert.Contains("Total de etiquetas: 5",await v.Html());Assert.Contains("Seleccionado:",await v.Html());
+        await v.PaginaAsync("Agregar");Assert.Contains("Total de etiquetas: 6",await v.Html());
+        await v.PaginaAsync("AbrirImpresionDirecta");Assert.Equal(2,await t.Db.LotesEtiquetas.CountAsync());
+        Assert.Empty(await t.Db.ComandosFinancieros.Where(c=>c.Clave.StartsWith("etiquetas-b1:")).ToListAsync());
+        Assert.Empty(await t.Db.UnidadesInventario.ToListAsync());
+    }
+
     private static async Task<TestDatabase> Datos()
     {
         var t=await TestDatabase.CreateAsync("PRO-000001");t.Producto.Nombre="Camisa Polo";t.Producto.CodigoBarras="3574660239843";

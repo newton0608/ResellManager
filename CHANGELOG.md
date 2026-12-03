@@ -4,6 +4,8 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
+- Etiquetas: búsqueda, selección y cantidades como flujo principal; impresión directa en diálogo adaptable con estado, vista previa, total y ajustes técnicos plegables. Conserva selección/conexión al cerrar y preferencias locales por dispositivo. Diseño único SVG/PDF/B1 con nombre/atributos a la izquierda, precio destacado, logo Virtuosa de contorno negro, división y código interno exacto legible debajo de las barras; mantiene 384 puntos imprimibles, Excel y protección contra duplicados. [Contrato y validación](docs/modules/etiquetas-b1.md).
+
 - Docker: incluye el script de sincronización de etiquetas en la etapa Node antes de generar CSS, evitando `MODULE_NOT_FOUND`.
 
 - Etiquetas: impresión directa opcional NIIMBOT B1 por Bluetooth/Bluefy y USB, con diseño actual de 50 × 30 mm/203 dpi adaptado al cabezal de 384 puntos, vista previa exacta, copias según existencias libres, densidad y desplazamientos. Reserva persistente por lote evita reenvíos ante doble clic, desconexión o recarga; conserva Excel/PDF y confirmación física manual. Verificada con simuladores; aceptación física integrada pendiente. [Contrato](docs/modules/etiquetas-b1.md).
@@ -17,7 +19,7 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 - Venta Directa transaccional e idempotente con Consumidor Final, datos opcionales, pagos mixtos, cambio y anulación aprobada con devolución real y clasificación de unidades.
 - Precios móviles y filtros administrativos, variantes vinculadas, fichas agotadas por enlace directo y «Consultar precio» en Virtuosa Store.
 - Códigos de Producto cortos `PRO-000001` ampliables, preferentemente por Id, con migración EF atómica, mapeo/alias inmutables y scanner compatible; conserva inventario y relaciones.
-- Etiquetas por Producto: Excel NIIMBOT con encabezados en fila 1, una fila por producto con Copias numéricas enteras y cantidades editables (1–1000, total automático); atributos descritos, Q0 como «Consultar precio» y vista previa/PDF compartidos 50 × 30 mm con Code 128 sin texto inferior. Valida márgenes y legibilidad antes del PDF; la impresión y lectura físicas NIIMBOT/iPhone permanecen pendientes.
+- Etiquetas por Producto: Excel NIIMBOT con encabezados en fila 1, una fila por producto con Copias numéricas enteras y cantidades editables (1–1000, total automático); atributos descritos, Q0 como «Consultar precio» y vista previa/PDF compartidos 50 × 30 mm con Code 128 (el diseño inicial sin texto inferior fue sustituido por el ajuste del 03/12/2026 descrito arriba). Valida márgenes y legibilidad antes del PDF; la impresión y lectura físicas NIIMBOT/iPhone permanecen pendientes.
 - Etiquetas: scanner reutilizado junto al buscador manual; selección local por códigos actuales/fabricante/alias, sin duplicar filas ni incrementar copias al repetir una lectura y conservando el lote al cancelar o fallar.
 - Costos desconocidos, migración acotada con respaldo/auditoría y notas de corrección con informes originales/revisados, sin utilidad ficticia.
 

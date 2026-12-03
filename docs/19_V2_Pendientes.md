@@ -1,5 +1,7 @@
 # V2 — Pendientes y mejoras futuras
 
+Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados en rama. [Contrato y límites de verificación](modules/etiquetas-b1.md); aceptación física sigue pendiente.
+
 Este documento reúne planificación posterior al alcance original V1. Algunas piezas se adelantaron y ya existen en la base auditada el 05/10/2026; se distingue su estado para no repetir implementaciones.
 
 **Actualización 02/12/2026 — etiquetas:** [conector B1 Bluetooth/USB](modules/etiquetas-b1.md) implementado con vista previa, cantidades por existencias, ajustes y bloqueo de reenvíos. Verificado con simuladores; pendiente aceptación física integrada autorizada. La validación previa del driver Bluetooth/Bluefy fue confirmada por el usuario.

@@ -172,7 +172,7 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 
 - Nombre comercial siempre presente y completo; adaptar líneas sin recortar información.
 - Precio positivo en formato `Q150.00`; cero o no definido: **«Consultar precio»**.
-- **Código interno corto actual del producto** codificado en **Code 128**, sin imprimir su valor como texto debajo ni en otra parte de la etiqueta física.
+- **Código interno corto actual del producto** codificado en **Code 128**, con su valor exacto legible justo debajo de las barras (ajuste autorizado del 03/12/2026 que sustituye el requisito anterior de ocultarlo).
 - Atributos existentes, con descripción y valor: color, talla, capacidad, peso, presentación y adicionales como aroma. Omitir vacíos y duplicados. Orden físico: nombre, atributos, precio y barras.
 
 **ETI-08.** La impresión utilizará **el identificador interno existente como valor del código de barras**, sin crear otro ID arbitrario. Si el identificador no cumple requisitos de codificación o colisiona con otro código, advertirlo y resolverlo antes de imprimir.
@@ -187,13 +187,13 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 
 **ETI-12.** **Decisión aprobada: etiquetas por Producto, no por unidad física.** Todas las copias de un mismo producto codifican **el mismo `PRO-…`**; el scanner identifica el producto y sigue seleccionando unidades con sus reglas existentes. La columna numérica Copias se vincula a la cantidad de impresiones de NIIMBOT y no se imprime como texto. No se crea trazabilidad unitaria ni un ID distinto por etiqueta.
 
-**ETI-13.** Proporcionar **vista previa** con el perfil físico, productos y validaciones de maquetación antes de exportar. No imprimir texto debajo de las barras.
+**ETI-13.** Proporcionar **vista previa** con el perfil físico, productos y validaciones de maquetación antes de exportar. Mostrar el código interno exacto como texto legible debajo de las barras, sin invadir sus márgenes libres.
 
 **ETI-14.** Producir una salida **PDF descargable** y correctamente dimensionada para impresora térmica o para impresión en hojas cuando se configure ese perfil. Esto permite imprimir desde una computadora aunque el dispositivo carezca de integración directa con ResellManager.
 
 **ETI-15.** La impresión directa vía Wi-Fi/USB/Bluetooth es **dependiente del hardware elegido**; no prometer impresión desde navegador móvil mediante Bluetooth genérico. Si se implementa un conector/controlador de impresión, debe ser opcional y no bloquear la exportación PDF.
 
-**ETI-15A (02/12/2026).** Conector opcional B1 de 50 × 30 mm/203 dpi y 384 puntos: Bluetooth con niimbot-web-bluetooth y USB con niimbluelib. Selección por capacidades e instrucciones Bluefy en iOS; vista previa exacta, copias manuales o según existencias físicas libres, densidad y desplazamientos, progreso y errores. Reserva persistente por lote antes del envío, sin reintentos automáticos tras resultado incierto. Mantener Excel/PDF y estilo actual. [Contrato y límites](etiquetas-b1.md).
+**ETI-15A (02/12/2026).** Conector opcional B1 de 50 × 30 mm/203 dpi y 384 puntos: Bluetooth con niimbot-web-bluetooth y USB con niimbluelib. Selección por capacidades e instrucciones Bluefy en iOS; vista previa exacta, copias manuales o según existencias físicas libres, densidad y desplazamientos, progreso y errores. Reserva persistente por lote antes del envío, sin reintentos automáticos tras resultado incierto. Mantener Excel/PDF. El ajuste del 03/12/2026 lleva la conexión a un diálogo adaptable, conserva preferencias locales por dispositivo y selección al cerrar, y unifica logo de contorno, texto, precio, división y código legible en las tres salidas. [Contrato y límites](etiquetas-b1.md).
 
 **ETI-16.** Poder **reimprimir** una etiqueta sin generar nuevos productos ni modificar inventario. El sistema mostrará el precio actual y advertirá si una etiqueta anteriormente impresa contenía precio anterior. Si se registra estado «impresa», no marcarlo automáticamente por la sola generación de un PDF que podría no haberse impreso.
 
@@ -213,7 +213,7 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 
 **ETI-22.** Exportar Excel (.xlsx) para NIIMBOT con primera fila de encabezados reales `Nombre`, `Atributos`, `Precio`, `CodigoInterno`, `Copias`; después solo datos. Copias es numérica entera; los demás campos conservan su texto exacto. Sin metadatos, fechas ni observaciones iniciales. No modificar otros reportes Excel.
 
-**ETI-23.** Exportar **una fila por producto seleccionado**, sin duplicarla por copias. Conservar el código como texto exacto para un objeto Code 128; desactivar su texto legible en NIIMBOT. Vincular Copias al número de impresiones, sin objeto de texto físico, y validar la importación/impresión del archivo actualizado con la versión real utilizada.
+**ETI-23.** Exportar **una fila por producto seleccionado**, sin duplicarla por copias. Conservar el código como texto exacto para un objeto Code 128; mostrar su código exacto legible debajo en NIIMBOT, según el diseño actualizado. Vincular Copias al número de impresiones, sin objeto de texto físico, y validar la importación/impresión del archivo actualizado con la versión real utilizada.
 
 **ETI-24.** Mantener el **PDF a tamaño real** como alternativa independiente de la impresora; ni descargar Excel ni PDF equivale a haber impreso una etiqueta ni debe modificar existencias.
 
@@ -335,7 +335,7 @@ No seleccionar impresora por tener Bluetooth/Wi-Fi solamente. Evaluar:
 
 **ETI-AC-01.** Desde móvil se asigna precio a producto sin precio; la pantalla administrativa y el catálogo reflejan el valor actualizado en la siguiente consulta válida.
 
-**ETI-AC-02.** Seleccionar tres productos produce tres vistas y tres páginas PDF válidas del perfil 50 × 30 mm a 203 dpi, con nombre, atributos presentes, precio y Code 128 sin texto inferior. Probar nombres largos, productos sin atributos y bloqueo del PDF ante desbordamientos. La mejora incremental permite configurar copias por producto en el lote sin alterar el diseño ni expandir las páginas PDF.
+**ETI-AC-02.** Seleccionar tres productos produce tres vistas y tres páginas PDF válidas del perfil 50 × 30 mm a 203 dpi, con nombre, atributos presentes, precio destacado, logo original de contorno negro, línea divisoria y Code 128 centrado con su código exacto legible debajo. Probar nombres largos, productos sin atributos y bloqueo del PDF ante desbordamientos. La mejora incremental permite configurar copias por producto en el lote sin alterar el diseño ni expandir las páginas PDF.
 
 **ETI-AC-03.** Producto sin código de fabricante imprime el código interno corto como Code 128. El código nuevo, el anterior mediante alias y el del fabricante resuelven al mismo Id en Venta Directa, Inventario y Nueva Compra, sin duplicar inventario ni vender automáticamente; una coincidencia entre varios productos produce error controlado.
 

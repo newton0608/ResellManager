@@ -9,12 +9,22 @@ namespace ResellManager.Infrastructure.Services;
 
 internal sealed record TextoEtiqueta(string Texto, float X, float Y, float Tamano, bool Negrita);
 internal sealed record BarraEtiqueta(float X, float Y, float Ancho, float Alto);
-internal sealed record DisenoEtiqueta(float Ancho, float Alto, IReadOnlyList<TextoEtiqueta> Textos, IReadOnlyList<BarraEtiqueta> Barras);
+internal sealed record ContornoEtiqueta(string Datos, float Grosor);
+internal sealed record DisenoEtiqueta(float Ancho, float Alto, IReadOnlyList<TextoEtiqueta> Textos, IReadOnlyList<BarraEtiqueta> Barras,
+    IReadOnlyList<ContornoEtiqueta> Logo, BarraEtiqueta Separador);
 
 // Un mismo plan medido en puntos tipográficos alimenta SVG y PDF. Nunca recorta datos ni comprime barras.
 internal static class DisenoEtiquetas
 {
     private const float PuntosMm = 72f / 25.4f;
+    private static readonly Lazy<(string[] Contornos,float Grosor)> Logo = new(() =>
+    {
+        using var stream=typeof(DisenoEtiquetas).Assembly.GetManifestResourceStream("ResellManager.Infrastructure.Resources.Etiquetas.Virtuosa.svg")
+            ?? throw new InvalidOperationException("No se encontró el isotipo de etiquetas.");
+        var doc=XDocument.Load(stream);
+        return (doc.Descendants(XName.Get("path","http://www.w3.org/2000/svg")).Select(p=>p.Attribute("d")!.Value).ToArray(),
+            float.Parse(doc.Root!.Attribute("stroke-width")!.Value,CultureInfo.InvariantCulture));
+    });
     internal static bool PerfilValido(PerfilEtiquetas p) => p.AnchoMm is >=20 and <=200 && p.AltoMm is >=25 and <=150
         && p.MargenMm is >=1 and <=5 && p.Dpi is 203 or 300 or 600;
 
@@ -36,29 +46,50 @@ internal static class DisenoEtiquetas
         if (ancho+0.001f<minimo)
             return ServiceResult<DisenoEtiqueta>.Failure($"El código requiere al menos {MathF.Ceiling(minimo/PuntosMm)} mm de ancho a {perfil.Dpi} dpi, con barras de dos puntos y zonas silenciosas.");
         var barrasAlto=MathF.Ceiling(MathF.Max(8*PuntosMm,barrasAncho*0.15f)/punto)*punto;
-        var barrasY=MathF.Floor((alto-margen)/punto)*punto-barrasAlto;
-        var disponible=barrasY-2-margen;
+        // El código legible tiene su propia banda: nunca invade barras ni zonas silenciosas.
+        const float codigoTamano=6.5f;
+        using var codigoFont=new SKFont(FuentesEtiquetas.Obtener(false),codigoTamano);
+        var codigoAncho=codigoFont.MeasureText(fila.Codigo);
+        if(codigoAncho>ancho-2*margen)
+            return ServiceResult<DisenoEtiqueta>.Failure("El código interno no cabe como texto legible. Usa un perfil mayor.");
+        var codigoY=alto-margen-codigoFont.Metrics.Descent;
+        var barrasY=MathF.Floor((alto-margen-codigoTamano*1.25f-2)/punto)*punto-barrasAlto;
+        var separadorY=barrasY-2;
+        var disponible=separadorY-2-margen;
+        var logoAlto=6.5f*PuntosMm;
+        var logoAncho=logoAlto*1050/1240;
+        var logoX=ancho-margen-logoAncho;
+        var contornos=Logo.Value.Contornos.Select(d=>
+        {
+            using var path=SKPath.ParseSvgPathData(d);
+            path.Transform(SKMatrix.CreateScale(logoAncho/1050,logoAlto/1240));
+            path.Transform(SKMatrix.CreateTranslation(logoX-100*logoAncho/1050,margen-20*logoAlto/1240));
+            return new ContornoEtiqueta(path.ToSvgPathData(),Logo.Value.Grosor*logoAlto/1240);
+        }).ToArray();
         var precio=fila.Precio>0 ? "Q"+fila.Precio.ToString("0.00",CultureInfo.InvariantCulture) : "Consultar precio";
         var normal=FuentesEtiquetas.Obtener(false);
         var negrita=FuentesEtiquetas.Obtener(true);
         foreach (var tamano in new[]{8f,7.5f,7f,6.5f,6f})
         {
-            var atributoTamano=MathF.Max(6,tamano-1.5f); var precioTamano=MathF.Max(8,tamano+1);
+            var atributoTamano=MathF.Max(6,tamano-1.5f); const float precioTamano=10;
+            var anchoTexto=logoX-margen-3;
             using var nombreFont=new SKFont(negrita,tamano); using var atributoFont=new SKFont(normal,atributoTamano);
             using var precioFont=new SKFont(negrita,precioTamano);
-            var nombre=Envolver(fila.Nombre,nombreFont,ancho-2*margen);
-            var atributos=Envolver(fila.Atributos,atributoFont,ancho-2*margen);
-            var altura=nombre.Count*tamano*1.25f+atributos.Count*atributoTamano*1.25f+precioTamano*1.25f+2+(atributos.Count>0?2:0);
+            var nombre=Envolver(fila.Nombre,nombreFont,anchoTexto);
+            var atributos=Envolver(fila.Atributos,atributoFont,anchoTexto);
+            var altura=nombre.Count*tamano*1.15f+atributos.Count*atributoTamano*1.15f+precioTamano+2+(atributos.Count>0?1:0);
             if (altura>disponible || precioFont.MeasureText(precio)>ancho-2*margen) continue;
             var textos=new List<TextoEtiqueta>(); var y=margen;
-            foreach(var linea in nombre){textos.Add(new(linea,margen,y-nombreFont.Metrics.Ascent,tamano,true));y+=tamano*1.25f;}
+            foreach(var linea in nombre){textos.Add(new(linea,margen,y-nombreFont.Metrics.Ascent,tamano,true));y+=tamano*1.15f;}
             if(atributos.Count>0)y+=1;
-            foreach(var linea in atributos){textos.Add(new(linea,margen,y-atributoFont.Metrics.Ascent,atributoTamano,false));y+=atributoTamano*1.25f;}
-            y+=1; textos.Add(new(precio,margen,y-precioFont.Metrics.Ascent,precioTamano,true));
+            foreach(var linea in atributos){textos.Add(new(linea,margen,y-atributoFont.Metrics.Ascent,atributoTamano,false));y+=atributoTamano*1.15f;}
+            // Precio anclado encima de la división; nombre y atributos envuelven a su izquierda.
+            textos.Add(new(precio,margen,separadorY-2-precioFont.Metrics.Descent,precioTamano,true));
+            textos.Add(new(fila.Codigo,(ancho-codigoAncho)/2,codigoY,codigoTamano,false));
             var barras=new List<BarraEtiqueta>();
             var x=margen+10*modulo+MathF.Floor((ancho-minimo)/(2*punto))*punto;
             for(var i=0;i<patron.Length;i++){var w=patron[i]*modulo;if(i%2==0)barras.Add(new(x,barrasY,w,barrasAlto));x+=w;}
-            return ServiceResult<DisenoEtiqueta>.Ok(new(ancho,alto,textos,barras));
+            return ServiceResult<DisenoEtiqueta>.Ok(new(ancho,alto,textos,barras,contornos,new(margen,separadorY,ancho-2*margen,punto)));
         }
         return ServiceResult<DisenoEtiqueta>.Failure($"El contenido de «{fila.Nombre}» no cabe en {perfil.AnchoMm} × {perfil.AltoMm} mm con texto legible y barras completas. Usa un perfil mayor o revisa los datos del producto.");
     }
@@ -95,6 +126,14 @@ internal static class DisenoEtiquetas
             using var fuente=new SKFont(FuentesEtiquetas.Obtener(t.Negrita),t.Tamano);
             canvas.DrawText(t.Texto,t.X,t.Y,SKTextAlign.Left,fuente,pintura);
         }
+        pintura.Style=SKPaintStyle.Stroke;
+        pintura.StrokeCap=SKStrokeCap.Round;pintura.StrokeJoin=SKStrokeJoin.Round;
+        foreach(var c in plan.Logo)
+        {
+            using var path=SKPath.ParseSvgPathData(c.Datos);pintura.StrokeWidth=c.Grosor;canvas.DrawPath(path,pintura);
+        }
+        pintura.Style=SKPaintStyle.Fill;
+        var division=plan.Separador;canvas.DrawRect(division.X,division.Y,division.Ancho,division.Alto,pintura);
         pintura.IsAntialias=false;
         foreach(var b in plan.Barras)canvas.DrawRect(b.X,b.Y,b.Ancho,b.Alto,pintura);
     }
@@ -112,6 +151,12 @@ internal static class DisenoEtiquetas
             using var path=fuente.GetTextPath(t.Texto,new SKPoint(t.X,t.Y));
             svg.Add(new XElement(ns+"path",new XAttribute("d",path.ToSvgPathData()),new XAttribute("fill","black"),new XAttribute("aria-label",t.Texto)));
         }
+        var logo=new XElement(ns+"g",new XAttribute("aria-label","Virtuosa Store"),new XAttribute("fill","none"),new XAttribute("stroke","black"),
+            new XAttribute("stroke-linecap","round"),new XAttribute("stroke-linejoin","round"));
+        foreach(var c in plan.Logo)logo.Add(new XElement(ns+"path",new XAttribute("d",c.Datos),new XAttribute("stroke-width",F(c.Grosor))));
+        svg.Add(logo);
+        var division=plan.Separador;
+        svg.Add(new XElement(ns+"rect",new XAttribute("x",F(division.X)),new XAttribute("y",F(division.Y)),new XAttribute("width",F(division.Ancho)),new XAttribute("height",F(division.Alto)),new XAttribute("fill","black"),new XAttribute("aria-label","División")));
         var grupo=new XElement(ns+"g",new XAttribute("shape-rendering","crispEdges"),new XAttribute("aria-label","Código de barras Code 128"));
         foreach(var b in plan.Barras)grupo.Add(new XElement(ns+"rect",new XAttribute("x",F(b.X)),new XAttribute("y",F(b.Y)),new XAttribute("width",F(b.Ancho)),new XAttribute("height",F(b.Alto)),new XAttribute("fill","black")));
         svg.Add(grupo);return svg.ToString(SaveOptions.DisableFormatting);

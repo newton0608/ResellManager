@@ -1,5 +1,7 @@
 # Validación de movimientos ajustes CF y productos
 
+Nota posterior (03/12/2026): las referencias de este registro al diseño sin texto legible son históricas. El [contrato vigente de etiquetas](../modules/etiquetas-b1.md) incorpora el rediseño con código interno debajo de las barras; esta evidencia previa no valida físicamente la composición nueva.
+
 Fecha de cierre: 23/11/2026, Guatemala. Implementación en rama, sin release, merge, push ni despliegue. Contrato canónico: [operaciones financieras y productos](../modules/operaciones-financieras-y-productos.md).
 
 ## Base y recuperación

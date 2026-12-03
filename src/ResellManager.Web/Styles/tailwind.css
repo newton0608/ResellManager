@@ -7,6 +7,7 @@
 
 /* Paths are relative to this file, independent of the CLI working directory. */
 @source "../**/*.{razor,cshtml,html,cs,js}";
+@source "../wwwroot/etiquetas-b1.mjs";
 @source not "../bin";
 @source not "../obj";
 @source not "../wwwroot/vendor";
@@ -81,4 +82,23 @@
 .rm-barcode-scanner [hidden] { display: none; }
 .rm-barcode-scanner [data-barcode-photo]:has([data-barcode-result]:not([hidden])) [data-barcode-capture] {
   @apply border-ui-control bg-white text-ui-ink hover:bg-ui-canvas;
+}
+
+/* Direct printing is a scrollable native dialog; closing keeps its session intact. */
+.b1-dialog {
+  box-sizing: border-box;
+  margin: auto;
+  width: min(56rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.b1-dialog::backdrop { background: rgb(28 28 30 / 35%); }
+.b1-dialog [data-preview] img { image-rendering: pixelated; }
+@media (max-width: 480px) {
+  .b1-dialog { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); padding: 1rem; }
 }

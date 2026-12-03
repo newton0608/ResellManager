@@ -1,5 +1,7 @@
 # Backlog
 
+- [x] 03/12/2026: reorganización de Etiquetas con diálogo adaptable, preferencias locales y diseño único SVG/PDF/B1 con logo de contorno y código exacto legible; [contrato y límites de verificación](modules/etiquetas-b1.md).
+
 ## Ampliación financiera y de productos
 
 - [x] 02/12/2026: integración directa B1 Bluetooth/Bluefy y USB, preview 384 puntos, cantidades manuales/existencias, ajustes y bloqueo persistente por lote, con simulación automatizada. [Contrato](modules/etiquetas-b1.md).

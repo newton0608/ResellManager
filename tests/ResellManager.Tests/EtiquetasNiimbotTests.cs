@@ -80,7 +80,7 @@ public sealed class EtiquetasNiimbotTests
     [InlineData("PRO-000001")]
     [InlineData("PRO-1000000")]
     [InlineData("PRO-2147483647")]
-    public async Task PdfYSvg_50x30_203Dpi_ZonasSilenciosas_SinTextoDebajoDelCodigo(string codigo)
+    public async Task PdfYSvg_50x30_203Dpi_ZonasSilenciosas_CodigoLegibleYLogo(string codigo)
     {
         await using var t=await TestDatabase.CreateAsync(codigo);t.Producto.Nombre="Producto de prueba";t.Producto.Color="Azul";t.Producto.Talla="M";await t.Db.SaveChangesAsync();
         var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(),TimeProvider.System);
@@ -88,10 +88,20 @@ public sealed class EtiquetasNiimbotTests
         var svg=await s.VistaPreviaAsync(l.Id,t.Producto.Id);Assert.True(svg.IsSuccess,svg.ErrorMessage);
         var doc=XDocument.Parse(Encoding.UTF8.GetString(svg.Value!.Contenido));XNamespace ns="http://www.w3.org/2000/svg";
         Assert.Equal("50mm",doc.Root!.Attribute("width")!.Value);Assert.Equal("30mm",doc.Root.Attribute("height")!.Value);
-        var textos=doc.Descendants(ns+"path").ToArray();Assert.True(textos.Length>=3);Assert.DoesNotContain(textos,x=>x.Attribute("aria-label")!.Value.Contains(codigo));Assert.Contains(textos,x=>x.Attribute("aria-label")!.Value=="Color: Azul · Talla: M");
+        var textos=doc.Root.Elements(ns+"path").ToArray();Assert.True(textos.Length>=4);var legible=Assert.Single(textos,x=>x.Attribute("aria-label")!.Value==codigo);Assert.Contains(textos,x=>x.Attribute("aria-label")!.Value=="Color: Azul · Talla: M");
         static double N(XElement e,string a)=>double.Parse(e.Attribute(a)!.Value,System.Globalization.CultureInfo.InvariantCulture);
         var barras=doc.Descendants(ns+"g").Elements(ns+"rect").ToArray();Assert.NotEmpty(barras);
-        var superior=barras.Min(b=>N(b,"y"));Assert.All(textos,t=>{using var path=SkiaSharp.SKPath.ParseSvgPathData(t.Attribute("d")!.Value);Assert.True(path.Bounds.Width>5);Assert.True(path.Bounds.Bottom<superior);});
+        var superior=barras.Min(b=>N(b,"y"));Assert.All(textos.Where(t=>t!=legible),t=>{using var path=SkiaSharp.SKPath.ParseSvgPathData(t.Attribute("d")!.Value);Assert.True(path.Bounds.Width>5);Assert.True(path.Bounds.Bottom<superior);});
+        using(var path=SkiaSharp.SKPath.ParseSvgPathData(legible.Attribute("d")!.Value))
+        {
+            Assert.True(path.Bounds.Top>barras.Max(b=>N(b,"y")+N(b,"height")));
+            Assert.InRange(Math.Abs(path.Bounds.MidX-50*72d/25.4/2),0,1);
+            Assert.True(path.Bounds.Bottom<30*72d/25.4-2*72d/25.4);
+        }
+        var logo=Assert.Single(doc.Descendants(ns+"g"),g=>g.Attribute("aria-label")!.Value=="Virtuosa Store");
+        Assert.Equal("none",logo.Attribute("fill")!.Value);Assert.Equal("black",logo.Attribute("stroke")!.Value);
+        Assert.NotEmpty(logo.Elements(ns+"path"));
+        Assert.Contains(doc.Root.Elements(ns+"rect"),r=>r.Attribute("aria-label")?.Value=="División");
         var modulo=2*72d/203;Assert.All(barras,b=>Assert.True(N(b,"width")>=modulo-0.00001));
         Assert.True(barras.Min(b=>N(b,"x"))>=2*72d/25.4+10*modulo-0.001);
         Assert.True(barras.Max(b=>N(b,"x")+N(b,"width"))<=50*72d/25.4-2*72d/25.4-10*modulo+0.001);
@@ -108,6 +118,43 @@ public sealed class EtiquetasNiimbotTests
         {
             Directory.CreateDirectory(qa);await File.WriteAllBytesAsync(Path.Combine(qa,codigo+".pdf"),pdf.Value.Contenido);
             await File.WriteAllBytesAsync(Path.Combine(qa,codigo+".svg"),svg.Value.Contenido);
+        }
+    }
+
+    [Theory]
+    [InlineData("Producto especial de prueba con nombre largo y sin atributos adicionales", "", 0)]
+    [InlineData("Fragancia concentrada de lavanda para uso diario", "Azul", 150)]
+    [InlineData("CAMISA ÁMBAR EDICIÓN ESPECIAL PARA DAMA", "Azul", 9999.99)]
+    [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", "", 120)]
+    public async Task NombreLargo_SinRecortarNiSolaparLogoPrecioOBarras(string nombre,string color,decimal precio)
+    {
+        await using var t=await TestDatabase.CreateAsync("PRO-000001");
+        t.Producto.Nombre=nombre;t.Producto.Color=color;t.Producto.PrecioSugerido=precio;await t.Db.SaveChangesAsync();
+        var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(),TimeProvider.System);
+        var lote=(await s.PrepararAsync([new(t.Producto.Id,1)],new(),"nombre-largo")).Value!;
+        Assert.Null(lote.Filas[0].ErrorDiseno);
+        var svg=(await s.VistaPreviaAsync(lote.Id,t.Producto.Id)).Value!;
+        var doc=XDocument.Parse(Encoding.UTF8.GetString(svg.Contenido));XNamespace ns="http://www.w3.org/2000/svg";
+        var textos=doc.Root!.Elements(ns+"path").ToArray();
+        var etiquetaPrecio=precio>0?"Q"+precio.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture):"Consultar precio";
+        var nombreImpreso=string.Join(" ",textos.Select(p=>p.Attribute("aria-label")!.Value).TakeWhile(v=>v!=etiquetaPrecio&&!v.StartsWith("Color:")));
+        Assert.Equal(nombre.Replace(" ",""),nombreImpreso.Replace(" ",""));
+        var limites=textos.Select(p=>{using var path=SkiaSharp.SKPath.ParseSvgPathData(p.Attribute("d")!.Value);return path.Bounds;}).ToArray();
+        for(var i=0;i<limites.Length;i++)for(var j=i+1;j<limites.Length;j++)Assert.False(limites[i].IntersectsWith(limites[j]));
+        var logo=doc.Root.Elements(ns+"g").Single(g=>g.Attribute("aria-label")!.Value=="Virtuosa Store");
+        foreach(var contorno in logo.Elements(ns+"path"))
+        {
+            using var path=SkiaSharp.SKPath.ParseSvgPathData(contorno.Attribute("d")!.Value);
+            Assert.All(limites,b=>Assert.False(b.IntersectsWith(path.Bounds)));
+        }
+        var b1=await s.PrepararB1Async(lote.Id);Assert.True(b1.IsSuccess,b1.ErrorMessage);
+        var pdf=await s.ExportarAsync(lote.Id,"pdf");Assert.True(pdf.IsSuccess,pdf.ErrorMessage);
+        var qa=Environment.GetEnvironmentVariable("ETIQUETAS_QA_DIRECTORY");
+        if(!string.IsNullOrWhiteSpace(qa))
+        {
+            Directory.CreateDirectory(qa);var prefijo=precio==0?"nombre-largo-sin-precio":color.Length==0?"nombre-sin-espacios":precio>1000?"nombre-mayusculas":"nombre-largo-atributos";
+            await File.WriteAllBytesAsync(Path.Combine(qa,prefijo+".pdf"),pdf.Value!.Contenido);
+            await File.WriteAllBytesAsync(Path.Combine(qa,prefijo+".png"),Convert.FromBase64String(b1.Value!.Filas[0].PngBase64));
         }
     }
 

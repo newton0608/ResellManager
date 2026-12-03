@@ -52,12 +52,11 @@ async function preparar(page,existencias=false){
   for(const [name,copies] of [['Camisa sintética','2'],['Fragancia sintética','3']])await page.getByLabel('Copias de '+name,{exact:true}).fill(copies);
   passed('Existencias libres en UI: disponible 1, agotado 0 bloquea; permite ajuste manual');
  }
- await page.getByRole('button',{name:'Preparar y revisar etiquetas',exact:true}).click();
- await expect(page.locator('[data-b1-root]')).toBeVisible();
- await page.locator('[data-review]').click();await expect(page.locator('[data-total]')).toContainText('5 etiquetas');
+ await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
+ await expect(page.getByRole('dialog')).toBeVisible();await expect(page.locator('[data-total]')).toContainText('5 etiquetas');
  await expect(page.locator('[data-preview] img')).toHaveCount(2);
  assert.deepEqual(await page.locator('[data-preview] img').first().evaluate(i=>[i.naturalWidth,i.naturalHeight]),[384,240]);
- return (await page.getByRole('link',{name:'Enlace a este lote'}).getAttribute('href')).split('lote=')[1];
+ return (await page.locator('a[href^="/productos/etiquetas?lote="]').getAttribute('href')).split('lote=')[1];
 }
 try{
  app=spawn('dotnet',[resolve(root,'src/ResellManager.Web/bin/Debug/net10.0/ResellManager.Web.dll')],{cwd:resolve(root,'src/ResellManager.Web'),env:{...process.env,ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:base,
@@ -69,16 +68,32 @@ try{
  await page.locator('[data-bt]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','conectada');
  await expect(page.locator('[data-connection]')).toContainText('conectada por Bluetooth');
  await expect(page.locator('[data-print]')).toBeDisabled();await page.locator('[data-confirm]').check();
+ await page.getByText('Ajustes técnicos',{exact:true}).click();
  await page.locator('[data-density]').selectOption('4');await expect(page.locator('[data-print]')).toBeDisabled();
  await page.locator('[data-review]').click();await expect(page.locator('[data-total]')).toContainText('5 etiquetas');await page.locator('[data-confirm]').check();
- for(const width of [390,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:resolve(artifacts,'vista-'+width+'.png'),fullPage:true});}
+ await page.locator('[data-dismiss]').click();await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.getByLabel('Copias de Camisa sintética',{exact:true})).toHaveValue('2');
+ await expect(page.getByLabel('Copias de Fragancia sintética',{exact:true})).toHaveValue('3');
+ await expect(page.getByRole('button',{name:'Impresión directa',exact:true})).toBeFocused();
+ await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
+ await expect(page.locator('[data-connection]')).toContainText('conectada por Bluetooth');
+ await expect(page.locator('[data-confirm]')).toBeChecked();await expect(page.locator('[data-density]')).toHaveValue('4');
+ await expect(page.locator('[data-print]')).toBeEnabled();
+ await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
+ await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
+ passed('Diálogo: cierre y Escape conservan selección, cantidades, conexión, revisión y ajustes; foco devuelto al botón');
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.ok(await page.locator('dialog[open]').evaluate(d=>d.scrollWidth<=d.clientWidth&&d.getBoundingClientRect().width<=innerWidth&&d.getBoundingClientRect().height<=innerHeight));await page.screenshot({path:resolve(artifacts,'vista-'+width+'.png'),fullPage:true});}
  await page.locator('[data-print]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','completado');
  assert.deepEqual(await page.evaluate(()=>window.__prints.map(x=>x.copies)),[2,3]);assert.equal(await page.evaluate(()=>window.__prints[0].density),4);await expect(page.locator('[data-print]')).toBeDisabled();
  passed('Bluetooth simulado: gesto local, preview exacto, densidad, copias y doble envío bloqueado');
  const token=await page.locator('section:has([data-b1-root]) input[name="__RequestVerificationToken"]').inputValue();
  assert.equal((await ctx.request.post(base+`/etiquetas/${id}/b1/intento`,{data:{densidad:3,x:0,y:0}})).status(),400);
  assert.equal((await ctx.request.post(base+`/etiquetas/${id}/b1/intento`,{headers:{RequestVerificationToken:token},data:{densidad:3,x:0,y:0}})).status(),409);
- await page.goto(base+'/productos/etiquetas?lote='+id);await page.locator('[data-review]').click();await expect(page.locator('[data-status]')).toContainText('ya tiene un intento');await expect(page.locator('[data-print]')).toBeDisabled();
+ await page.goto(base+'/productos/etiquetas?lote='+id);await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
+ await expect(page.locator('[data-density]')).toHaveValue('4');await expect(page.locator('[data-confirm]')).not.toBeChecked();
+ await expect(page.locator('[data-status]')).toContainText('ya tiene un intento');await expect(page.locator('[data-print]')).toBeDisabled();
+ passed('Preferencias del dispositivo restauradas tras recarga; confirmación de revisión no persiste');
  passed('Servidor: anti-CSRF, intento persistente tras recarga y exclusión de otros envíos');
  await preparar(page);await page.evaluate(()=>{window.__prints=[];window.__fail=true;});await page.locator('[data-bt]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','conectada');await page.locator('[data-confirm]').check();await page.locator('[data-print]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','incierto');await expect(page.locator('[data-print]')).toBeDisabled();assert.equal(await page.evaluate(()=>window.__prints.length),2);
  passed('Desconexión simulada a mitad de lote: resultado incierto, sin reintento');

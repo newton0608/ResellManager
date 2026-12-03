@@ -45,7 +45,14 @@
                 <div><label for="etiquetas-dpi">Resolución dpi</label><select id="etiquetas-dpi" class="ui-input" @bind="Dpi" @bind:after="InvalidarPreparacion" disabled="@Ocupado"><option>203</option><option>300</option><option>600</option></select></div>
             </div>
         </details>
-        <button class="ui-button bg-ui-accent text-white" disabled="@(Ocupado || Filas.Count==0 || TotalEtiquetas is null)" @onclick="Preparar">Preparar y revisar etiquetas</button>
+        <div class="flex flex-wrap gap-3">
+            <button class="ui-button bg-ui-accent text-white" disabled="@(Ocupado || (Lote is null && (Filas.Count==0 || TotalEtiquetas is null)) || Lote?.Desactualizado==true)" @onclick="AbrirImpresionDirecta">Impresión directa</button>
+            <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Filas.Count==0 || TotalEtiquetas is null)" @onclick="Preparar">Preparar y revisar etiquetas</button>
+        </div>
+        @if(Lote is not null && !Lote.Desactualizado)
+        {
+            <ImpresoraEtiquetasB1 LoteId="Lote.Id" Apertura="AperturaImpresora" OcupadoChanged="b=>OcupadoImpresora=b" @key="Lote.Id" />
+        }
     </section>
     @if(Lote is not null)
     {
@@ -72,13 +79,12 @@
                         </article>
                     }
                 </div>
-                <ImpresoraEtiquetasB1 LoteId="Lote.Id" OcupadoChanged="b=>OcupadoImpresora=b" @key="Lote.Id" />
                 <div class="flex flex-wrap gap-3">
                     <a class="ui-button bg-ui-accent text-white" href="/etiquetas/@Lote.Id/xlsx" download>Exportar Excel para NIIMBOT</a>
                     @if(PdfDisponible) { <a class="ui-button border-ui-control bg-white" href="/etiquetas/@Lote.Id/pdf" download>Descargar PDF</a> }
                     else { <p>El PDF no está disponible: revisa los límites indicados en las etiquetas. El Excel conserva los datos completos.</p> }
                 </div>
-                <p>En NIIMBOT vincula Nombre, Atributos y Precio a objetos de texto, y CodigoInterno a un objeto Code 128 con su texto legible desactivado. Vincula Copias a la cantidad de impresiones; no a un objeto de texto de la etiqueta.</p>
+                <p>En NIIMBOT vincula Nombre, Atributos y Precio a objetos de texto, y CodigoInterno a un objeto Code 128 con su código interno exacto legible debajo. Vincula Copias a la cantidad de impresiones; no a un objeto de texto de la etiqueta.</p>
                 <label class="flex min-h-11 items-center gap-3"><input type="checkbox" @bind="Impreso" disabled="@Ocupado" /> Confirmo que las etiquetas se imprimieron físicamente</label>
                 <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || !Impreso)" @onclick="ConfirmarImpresion">Registrar impresión realizada</button>
             }
@@ -91,6 +97,7 @@
     private int Dpi=203;
     private decimal Ancho=50,Alto=30,Margen=2;
     private bool EnProceso,Impreso,OcupadoImpresora;
+    private int AperturaImpresora;
     private bool Ocupado=>EnProceso || OcupadoImpresora;
     private string? Error;
     private string Clave=Guid.NewGuid().ToString("N");
@@ -146,7 +153,7 @@
         if(Ocupado || !YaAgregado(id))return;
         Copias[id]=e.Value?.ToString()??"";InvalidarPreparacion();
     }
-    private void InvalidarPreparacion(){Lote=null;Impreso=false;Clave=Guid.NewGuid().ToString("N");}
+    private void InvalidarPreparacion(){AperturaImpresora=0;Lote=null;Impreso=false;Clave=Guid.NewGuid().ToString("N");}
     private Task UsarExistencias(int? id)=>Ejecutar(async()=>
     {
         var ids=Filas.Where(f=>id is null || f.Id==id).Select(f=>f.Id).ToArray();
@@ -157,7 +164,12 @@
         if(r.Value!.Any(f=>f.Copias==0))Error="Hay productos sin existencias físicas libres. Quítalos del lote o escribe una cantidad manual.";
         else if(r.Value.Any(f=>f.Copias>1000))Error="Algún producto supera 1000 existencias. Divide su impresión en lotes.";
     });
-    private Task Preparar()=>Ejecutar(PrepararCore);
+    private Task Preparar()=>Ejecutar(async()=>{AperturaImpresora=0;await PrepararCore();});
+    private Task AbrirImpresionDirecta()=>Ejecutar(async()=>
+    {
+        if(Lote is null)await PrepararCore();
+        if(Lote is not null && !Lote.Desactualizado)AperturaImpresora++;
+    });
     private async Task PrepararCore()
     {
         if(TotalEtiquetas is null){Error="Las copias deben ser números enteros entre 1 y 1000 por producto.";return;}

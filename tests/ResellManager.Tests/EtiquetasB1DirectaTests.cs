@@ -25,7 +25,7 @@ public sealed class EtiquetasB1DirectaTests
         // Comparación contra el diseño existente: el código no se estrecha ni se desplaza por copias.
         var svg=(await s.VistaPreviaAsync(lote.Id,t.Producto.Id)).Value!;
         var xml=System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(svg.Contenido));System.Xml.Linq.XNamespace ns="http://www.w3.org/2000/svg";
-        var barras=xml.Descendants(ns+"g").Single().Elements(ns+"rect").ToArray();
+        var barras=xml.Descendants(ns+"g").Single(g=>g.Attribute("aria-label")!.Value=="Código de barras Code 128").Elements(ns+"rect").ToArray();
         float f(System.Xml.Linq.XElement e,string atributo)=>float.Parse(e.Attribute(atributo)!.Value,System.Globalization.CultureInfo.InvariantCulture)*203/72;
         var y=(int)Math.Ceiling(f(barras[0],"y"))+2;
         foreach(var barra in barras)

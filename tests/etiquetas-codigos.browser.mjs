@@ -91,7 +91,7 @@ try{
  assert.deepEqual(excel[0],['Nombre','Atributos','Precio','CodigoInterno','Copias']);assert.equal(excel.length,4);assert.ok(excel.some(r=>r[0]==='Camisa sintética'&&r[2]==='Q150.00'&&r[3]==='PRO-000001'&&r[4]===5));assert.ok(excel.some(r=>r[0]===largo&&r[1]===''&&r[2]==='Consultar precio'&&r[4]===1));assert.ok(excel.some(r=>r[0]==='Fragancia sintética'&&r[4]===3));assert.ok(excel.slice(1).every(r=>Number.isInteger(r[4])));
  const pdf=await context.request.get(address+await page.getByRole('link',{name:'Descargar PDF',exact:true}).getAttribute('href'));assert.equal(pdf.status(),200);const pdfFile=resolve(artifacts,'etiquetas.pdf');await writeFile(pdfFile,await pdf.body());
  const info=execFileSync('pdfinfo',[pdfFile],{encoding:'utf8'});assert.match(info,/Pages:\s+3/);const size=info.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);assert.ok(size&&Math.abs(Number(size[1])-50*72/25.4)<0.01&&Math.abs(Number(size[2])-30*72/25.4)<0.01);
- const texto=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(texto.includes('Camisa'));assert.ok(texto.includes('Lavanda'));assert.ok(texto.includes('Consultar precio'));assert.ok(!texto.includes('PRO-'));
+ const texto=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(texto.includes('Camisa'));assert.ok(texto.includes('Lavanda'));assert.ok(texto.includes('Consultar precio'));assert.ok(texto.includes('PRO-000001'));
  execFileSync('pdftoppm',['-f','1','-l','1','-r','203','-png','-singlefile',pdfFile,resolve(artifacts,'pdf-203dpi')]);
  await expect(page.getByText('Impresión física sin confirmar.',{exact:true})).toBeVisible();
  passed('Excel: encabezado en fila 1, tres productos y Copias numéricas 5/3/1; PDF 50 × 30 mm conserva tres páginas y composición validada');
