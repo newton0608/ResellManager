@@ -4,6 +4,8 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
+- Docker: incluye el script de sincronización de etiquetas en la etapa Node antes de generar CSS, evitando `MODULE_NOT_FOUND`.
+
 - Etiquetas: impresión directa opcional NIIMBOT B1 por Bluetooth/Bluefy y USB, con diseño actual de 50 × 30 mm/203 dpi adaptado al cabezal de 384 puntos, vista previa exacta, copias según existencias libres, densidad y desplazamientos. Reserva persistente por lote evita reenvíos ante doble clic, desconexión o recarga; conserva Excel/PDF y confirmación física manual. Verificada con simuladores; aceptación física integrada pendiente. [Contrato](docs/modules/etiquetas-b1.md).
 
 - Movimientos: «Revertir ajuste» abre un diálogo accesible con original/cliente, importe inverso fijo, motivo, revisión del saldo y confirmación explícita; conserva filtros/borrador, informa éxito/error y bloquea doble envío y reversiones ya conocidas por servidor.

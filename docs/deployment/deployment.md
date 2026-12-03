@@ -2,6 +2,12 @@
 
 > Configuración versionada revisada el 05/10/2026: el Dockerfile actual usa SDK/runtime .NET 10 sobre Ubuntu Noble/glibc y etapa Node 24 para CSS/vendor. La evidencia operativa del 21/09/2026 se conserva; no demuestra la versión desplegada hoy. Hosts y previews: [Dominios](domains.md).
 
+La etapa Node copia `scripts/tailwind-resolver.mjs`, `scripts/sync-scanner-vendor.mjs` y
+`scripts/sync-etiquetas-vendor.mjs` antes de ejecutar `npm run css:build`. Los paquetes
+de scanner, etiquetas y esbuild se instalan desde `package-lock.json` con
+`npm ci --include=dev`; los estilos y sus fuentes se copian desde
+`src/ResellManager.Web/`. `.dockerignore` conserva estas entradas en el contexto.
+
 ## Instalación activa — v1.4.1, aceptada en producción el 22/10/2026
 
 El hotfix de productos del [PR #30](https://github.com/newton0608/ResellManager/pull/30)
