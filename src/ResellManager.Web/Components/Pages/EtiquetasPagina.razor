@@ -8,7 +8,7 @@
 <PageTitle>Etiquetas de productos | ResellManager</PageTitle>
 <div class="min-w-0 space-y-5">
     <h1 class="text-3xl font-bold">Etiquetas de productos</h1>
-    <p>Busca o escanea productos, configura sus copias y revisa las etiquetas antes de exportar.</p>
+    <p>Busca o escanea productos, configura sus copias y revisa las etiquetas antes de imprimir o exportar.</p>
     @if(Error is not null) { <p role="alert" class="text-ui-danger">@Error</p> }
     <section class="ui-card grid gap-4 p-5">
         <h2 class="text-xl font-semibold">Seleccionar productos</h2>
@@ -27,20 +27,22 @@
                                    aria-describedby="@(!CopiasValidas(producto.Id) ? $"copias-error-{producto.Id}" : null)"
                                    value="@Copias[producto.Id]" @oninput="e=>CambiarCopias(producto.Id,e)" disabled="@Ocupado" />
                         </label>
+                    <button type="button" class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>UsarExistencias(producto.Id)">Según existencias</button>
                     <button type="button" class="ui-button border-ui-control bg-white" disabled="@Ocupado" aria-label="Quitar @producto.Nombre" @onclick="()=>Quitar(producto)">Quitar</button>
                     </div>
                     @if(!CopiasValidas(producto.Id)) { <p id="copias-error-@producto.Id" class="m-0 w-full text-sm text-ui-danger">Escribe un número entero entre 1 y 1000.</p> }
                 </li>
             }
         </ul>
+        <button type="button" class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Filas.Count==0)" @onclick="()=>UsarExistencias(null)">Usar existencias disponibles del lote</button>
         <p role="status" aria-live="polite">Total de etiquetas: @(TotalEtiquetas?.ToString(CultureInfo.InvariantCulture) ?? "pendiente; revisa las copias.")</p>
         <details class="min-w-0">
             <summary class="ui-button border-ui-control bg-white">Perfil de impresión</summary>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                <label>Ancho mm <input class="ui-input" type="number" min="20" max="200" step="0.1" @bind="Ancho" disabled="@Ocupado" /></label>
-                <label>Alto mm <input class="ui-input" type="number" min="25" max="150" step="0.1" @bind="Alto" disabled="@Ocupado" /></label>
-                <label>Margen mm <input class="ui-input" type="number" min="1" max="5" step="0.1" @bind="Margen" disabled="@Ocupado" /></label>
-                <div><label for="etiquetas-dpi">Resolución dpi</label><select id="etiquetas-dpi" class="ui-input" @bind="Dpi" disabled="@Ocupado"><option>203</option><option>300</option><option>600</option></select></div>
+                <label>Ancho mm <input class="ui-input" type="number" min="20" max="200" step="0.1" @bind="Ancho" @bind:after="InvalidarPreparacion" disabled="@Ocupado" /></label>
+                <label>Alto mm <input class="ui-input" type="number" min="25" max="150" step="0.1" @bind="Alto" @bind:after="InvalidarPreparacion" disabled="@Ocupado" /></label>
+                <label>Margen mm <input class="ui-input" type="number" min="1" max="5" step="0.1" @bind="Margen" @bind:after="InvalidarPreparacion" disabled="@Ocupado" /></label>
+                <div><label for="etiquetas-dpi">Resolución dpi</label><select id="etiquetas-dpi" class="ui-input" @bind="Dpi" @bind:after="InvalidarPreparacion" disabled="@Ocupado"><option>203</option><option>300</option><option>600</option></select></div>
             </div>
         </details>
         <button class="ui-button bg-ui-accent text-white" disabled="@(Ocupado || Filas.Count==0 || TotalEtiquetas is null)" @onclick="Preparar">Preparar y revisar etiquetas</button>
@@ -70,6 +72,7 @@
                         </article>
                     }
                 </div>
+                <ImpresoraEtiquetasB1 LoteId="Lote.Id" OcupadoChanged="b=>OcupadoImpresora=b" @key="Lote.Id" />
                 <div class="flex flex-wrap gap-3">
                     <a class="ui-button bg-ui-accent text-white" href="/etiquetas/@Lote.Id/xlsx" download>Exportar Excel para NIIMBOT</a>
                     @if(PdfDisponible) { <a class="ui-button border-ui-control bg-white" href="/etiquetas/@Lote.Id/pdf" download>Descargar PDF</a> }
@@ -87,7 +90,8 @@
     private ProductoDto? Seleccionado;
     private int Dpi=203;
     private decimal Ancho=50,Alto=30,Margen=2;
-    private bool Ocupado,Impreso;
+    private bool EnProceso,Impreso,OcupadoImpresora;
+    private bool Ocupado=>EnProceso || OcupadoImpresora;
     private string? Error;
     private string Clave=Guid.NewGuid().ToString("N");
     private readonly List<ProductoDto> Filas=[];
@@ -143,6 +147,16 @@
         Copias[id]=e.Value?.ToString()??"";InvalidarPreparacion();
     }
     private void InvalidarPreparacion(){Lote=null;Impreso=false;Clave=Guid.NewGuid().ToString("N");}
+    private Task UsarExistencias(int? id)=>Ejecutar(async()=>
+    {
+        var ids=Filas.Where(f=>id is null || f.Id==id).Select(f=>f.Id).ToArray();
+        var r=await Etiquetas.CopiasPorExistenciasAsync(ids);
+        if(!r.IsSuccess){Error=r.ErrorMessage;return;}
+        foreach(var fila in r.Value!)Copias[fila.ProductoId]=fila.Copias.ToString(CultureInfo.InvariantCulture);
+        InvalidarPreparacion();
+        if(r.Value!.Any(f=>f.Copias==0))Error="Hay productos sin existencias físicas libres. Quítalos del lote o escribe una cantidad manual.";
+        else if(r.Value.Any(f=>f.Copias>1000))Error="Algún producto supera 1000 existencias. Divide su impresión en lotes.";
+    });
     private Task Preparar()=>Ejecutar(PrepararCore);
     private async Task PrepararCore()
     {
@@ -167,7 +181,7 @@
     });
     private async Task Ejecutar(Func<Task> accion)
     {
-        if(Ocupado)return;Ocupado=true;Error=null;
-        try{await accion();}catch{Error="No se confirmó el resultado. Reintenta sin cambiar los datos.";}finally{Ocupado=false;}
+        if(Ocupado)return;EnProceso=true;Error=null;
+        try{await accion();}catch{Error="No se confirmó el resultado. Reintenta sin cambiar los datos.";}finally{EnProceso=false;}
     }
 }

@@ -98,6 +98,8 @@ Q0 o precio no definido se presenta como «Consultar precio». El contacto reuti
 
 ## Etiquetas
 
+Actualización 02/12/2026: [impresión directa opcional NIIMBOT B1](etiquetas-b1.md) por Bluetooth/Bluefy y USB, vista previa de 384 puntos, existencias libres, ajustes y reserva persistente contra reenvíos. Implementación comprobada con simuladores; aceptación física de la integración pendiente. Excel/PDF y confirmación manual se conservan. Los párrafos del ajuste 30/11 siguientes mantienen su alcance histórico.
+
 `/productos/etiquetas` permite seleccionar productos, preparar y revisar, exportar Excel para NIIMBOT o descargar PDF válido y confirmar manualmente una impresión realizada. El ajuste incremental del 30/11/2026 permite editar las copias en cada fila del borrador, inicialmente 1 y entre 1 y 1000 enteros por producto, hasta 500 productos. El total visible suma las copias y bloquea la preparación si alguna cantidad no es válida. Editar una cantidad o la selección después de preparar exige volver a preparar; no modifica el lote histórico. Preparar, descargar y reimprimir no marcan impresión ni modifican inventario; los controles de acceso existentes se conservan.
 
 El XLSX de etiquetas tiene cinco encabezados en la primera fila: `Nombre`, `Atributos`, `Precio`, `CodigoInterno`, `Copias`. Mantiene el orden y formato de los cuatro campos anteriores, y una fila por producto sin duplicarla por cantidad, sin metadatos, fechas ni observaciones iniciales. Los cuatro campos originales son texto y el código se conserva exacto; **Copias es una celda numérica entera**, no texto. Este formato es exclusivo de etiquetas: los reportes financieros conservan sus metadatos y estructura.

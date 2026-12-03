@@ -2,6 +2,8 @@
 
 Este documento reúne planificación posterior al alcance original V1. Algunas piezas se adelantaron y ya existen en la base auditada el 05/10/2026; se distingue su estado para no repetir implementaciones.
 
+**Actualización 02/12/2026 — etiquetas:** [conector B1 Bluetooth/USB](modules/etiquetas-b1.md) implementado con vista previa, cantidades por existencias, ajustes y bloqueo de reenvíos. Verificado con simuladores; pendiente aceptación física integrada autorizada. La validación previa del driver Bluetooth/Bluefy fue confirmada por el usuario.
+
 **Actualización 22/11/2026 — implementación en rama, sin release:** apertura y movimientos auditables, CF con anulación completa, XLSX/PDF financieros, precios, variantes, fichas agotadas, etiquetas y costos con revisión histórica ya tienen implementación. Ver [contrato y límites](modules/operaciones-financieras-y-productos.md). **Actualización 29/11/2026:** códigos cortos/mapeo/alias, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm implementados en rama. **Ajuste incremental 30/11/2026:** copias individuales editables, total automático, columna Copias numérica en Excel y scanner existente en Etiquetas; sin cambios a migración/códigos/diseño. La referencia anterior «sin Copias» corresponde al formato histórico. La prueba física NIIMBOT/iPhone, el despliegue autorizado de la conversión de códigos con respaldo y la aplicación acotada de costos históricos permanecen pendientes operativos; los objetivos generales V2 siguientes no se dan por completados en conjunto.
 
 La intención es evitar que V2 se convierta en una sola entrega demasiado grande. Por ello se divide conceptualmente en cuatro bloques:

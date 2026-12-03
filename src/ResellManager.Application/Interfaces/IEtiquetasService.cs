@@ -12,4 +12,11 @@ public interface IEtiquetasService
     Task<ServiceResult<ArchivoInformeDto>> ExportarAsync(Guid id,string formato,CancellationToken ct=default);
     Task<ServiceResult<ArchivoInformeDto>> VistaPreviaAsync(Guid id,int productoId,CancellationToken ct=default);
     Task<ServiceResult> ConfirmarImpresionAsync(Guid id,CancellationToken ct=default);
+    Task<ServiceResult<IReadOnlyList<CopiasEtiquetaInput>>> CopiasPorExistenciasAsync(IReadOnlyList<int> productos,CancellationToken ct=default);
+    Task<ServiceResult<LoteB1Dto>> PrepararB1Async(Guid id,decimal x=0,decimal y=0,CancellationToken ct=default);
+    Task<ServiceResult> ReclamarImpresionB1Async(Guid id,AjustesB1 ajustes,CancellationToken ct=default);
 }
+
+public sealed record AjustesB1(int Densidad=3,decimal X=0,decimal Y=0);
+public sealed record ImagenB1Dto(int ProductoId,string Nombre,int Copias,string PngBase64);
+public sealed record LoteB1Dto(Guid Id,int Total,int Ancho,int Alto,int Dpi,bool IntentoRegistrado,IReadOnlyList<ImagenB1Dto> Filas);

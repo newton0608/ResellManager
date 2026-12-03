@@ -2,6 +2,9 @@
 
 ## Ampliación financiera y de productos
 
+- [x] 02/12/2026: integración directa B1 Bluetooth/Bluefy y USB, preview 384 puntos, cantidades manuales/existencias, ajustes y bloqueo persistente por lote, con simulación automatizada. [Contrato](modules/etiquetas-b1.md).
+- [ ] Aceptación física autorizada de la integración B1 por Bluetooth/Bluefy y USB, alineación y lectura; el driver Bluetooth aislado ya fue validado por el usuario.
+
 - [x] Implementación en rama de apertura única, ajustes/reversiones, CF, pagos mixtos y anulaciones con efectos auditados.
 - [x] 02/12/2026: UX de apertura con buscador compartido por nombre/teléfono, identidad real sin recaptura, modo cliente nuevo y limpieza de captura conservando el borrador; controles, CSV y paginación adaptables. [Validación y QA responsive pendiente por límites del entorno](auditorias/movimientos-ajustes-cf-productos-20261123.md#ux-de-apertura-de-cartera--02122026-guatemala).
 - [x] 02/12/2026: retirada la autorización administrativa temporal de apertura, ajustes/reversiones, anulación CF y sus exportaciones; acceso con cualquier cuenta Identity autenticada, preservando auditoría y validaciones. Costos conserva su autorización.

@@ -28,6 +28,7 @@ como tales en el [registro de decisiones](11_DecisionesDeDiseño.md).
 | Capas y responsabilidades | [Arquitectura](architecture/overview.md) | Referencias reales entre proyectos y mapa de código/pruebas. |
 | Invariantes | [Reglas del negocio](architecture/domain-rules.md) | Estados físicos, reserva, venta, saldo y costos. |
 | EF / SQLite / archivos | [Persistencia](architecture/persistence.md) | Contratos del esquema y migraciones existentes. |
+| Etiquetas NIIMBOT B1 | [Impresión directa](modules/etiquetas-b1.md) | Bluetooth/Bluefy, USB, diseño de 384 puntos y prevención de reenvíos; aceptación física integrada pendiente. |
 | Movimientos y operaciones nuevas | [Contrato de implementación](modules/operaciones-financieras-y-productos.md) | Apertura, ajustes, CF, anulaciones, precios, variantes, etiquetas y costos; sin despliegue. |
 | Clientes | [Módulo](modules/clientes.md) | Actividad/saldo; decisión 025 pendiente. |
 | Productos / categorías | [Módulo](modules/productos.md) | [Medidas](23_MedidasYPresentacionProducto.md), [imagen](24_ImagenPrincipalProducto.md), [scanner](29_BarcodeScanner.md), [lookup externo](modules/productos-lookup-codigo-barras.md), [selectores/progreso de fotos implementados](modules/catalogo-v1-4-ajustes-ux.md). |

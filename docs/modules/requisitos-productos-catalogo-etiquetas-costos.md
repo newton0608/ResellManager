@@ -3,6 +3,7 @@
 > **Estado:** Especificación funcional aprobada; implementación en rama de trabajo, sin despliegue. [Contratos y límites de aceptación](operaciones-financieras-y-productos.md), incluida la validación física pendiente de etiquetas/NIIMBOT.
 > **Fecha inicial:** 2026-11-11
 > **Actualización funcional:** 2026-11-30: mejora incremental aprobada de Copias numéricas por producto en Excel y scanner existente en Etiquetas. La base de códigos cortos/migración y diseño 50 × 30 mm del 29/11 fue comprobada en Preview; no se modifica. Conserva lo aprobado sobre costos, reportes y catálogo.
+> **Actualización 2026-12-02:** la B1 física ya está disponible con rollo original 50 × 30 mm; el usuario validó previamente el driver Bluetooth en iPhone/Bluefy. Implementada la [integración directa Bluetooth/USB](etiquetas-b1.md), con cantidades por existencias libres, ajustes, preview y bloqueo de reenvíos; comprobación integrada física todavía pendiente. Las referencias a compra provisional y evaluación de hardware siguientes corresponden al análisis anterior.
 > **Áreas:** Productos, Compras, Inventario, Ventas/Reportes, Scanner, Catálogo público de Virtuosa Store y Etiquetas.
 > **Alcance:** comportamiento, criterios de aceptación y límites; los contratos técnicos se definirán tras inspeccionar el código.
 > **Control de versiones:** documentación publicada en rama de trabajo; sin merge ni despliegue.
@@ -191,6 +192,8 @@ El contexto anterior explica la necesidad inicial. El [contrato de implementaci�
 **ETI-14.** Producir una salida **PDF descargable** y correctamente dimensionada para impresora térmica o para impresión en hojas cuando se configure ese perfil. Esto permite imprimir desde una computadora aunque el dispositivo carezca de integración directa con ResellManager.
 
 **ETI-15.** La impresión directa vía Wi-Fi/USB/Bluetooth es **dependiente del hardware elegido**; no prometer impresión desde navegador móvil mediante Bluetooth genérico. Si se implementa un conector/controlador de impresión, debe ser opcional y no bloquear la exportación PDF.
+
+**ETI-15A (02/12/2026).** Conector opcional B1 de 50 × 30 mm/203 dpi y 384 puntos: Bluetooth con niimbot-web-bluetooth y USB con niimbluelib. Selección por capacidades e instrucciones Bluefy en iOS; vista previa exacta, copias manuales o según existencias físicas libres, densidad y desplazamientos, progreso y errores. Reserva persistente por lote antes del envío, sin reintentos automáticos tras resultado incierto. Mantener Excel/PDF y estilo actual. [Contrato y límites](etiquetas-b1.md).
 
 **ETI-16.** Poder **reimprimir** una etiqueta sin generar nuevos productos ni modificar inventario. El sistema mostrará el precio actual y advertirá si una etiqueta anteriormente impresa contenía precio anterior. Si se registra estado «impresa», no marcarlo automáticamente por la sola generación de un PDF que podría no haberse impreso.
 

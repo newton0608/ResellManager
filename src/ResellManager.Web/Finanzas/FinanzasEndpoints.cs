@@ -7,6 +7,7 @@ public static class FinanzasEndpoints
 {
     public static IEndpointRouteBuilder MapFinanzas(this IEndpointRouteBuilder app)
     {
+        app.MapEtiquetasB1();
         app.MapGet("/informes/{informe}/{formato}", async (HttpContext contexto, string informe, string formato,
             int? cliente, DateOnly? desde, DateOnly? hasta, string? tipo, string? referencia, IFinanzasService finanzas, IVentaDirectaService ventas, CancellationToken ct) =>
         {

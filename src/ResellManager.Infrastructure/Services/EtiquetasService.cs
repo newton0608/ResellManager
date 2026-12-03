@@ -10,7 +10,7 @@ using SkiaSharp;
 
 namespace ResellManager.Infrastructure.Services;
 
-public sealed class EtiquetasService(ResellManagerDbContext db, ICuentaOperativa acceso, TimeProvider reloj) : IEtiquetasService
+public sealed partial class EtiquetasService(ResellManagerDbContext db, ICuentaOperativa acceso, TimeProvider reloj) : IEtiquetasService
 {
     private sealed record Datos(PerfilEtiquetas Perfil, IReadOnlyList<FilaEtiquetaDto> Filas, int Version=1);
 
