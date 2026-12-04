@@ -13,7 +13,7 @@ internal sealed record ContornoEtiqueta(string Datos, float Grosor);
 internal sealed record DisenoEtiqueta(float Ancho, float Alto, IReadOnlyList<TextoEtiqueta> Textos, IReadOnlyList<BarraEtiqueta> Barras,
     IReadOnlyList<ContornoEtiqueta> Logo, BarraEtiqueta Separador);
 
-// Un mismo plan medido en puntos tipográficos alimenta SVG y PDF. Nunca recorta datos ni comprime barras.
+// Un mismo plan medido en puntos tipográficos alimenta SVG, PDF y B1. Solo el nombre puede abreviarse visualmente; nunca comprime barras.
 internal static class DisenoEtiquetas
 {
     private const float PuntosMm = 72f / 25.4f;
@@ -69,16 +69,22 @@ internal static class DisenoEtiquetas
         var precio=fila.Precio>0 ? "Q"+fila.Precio.ToString("0.00",CultureInfo.InvariantCulture) : "Consultar precio";
         var normal=FuentesEtiquetas.Obtener(false);
         var negrita=FuentesEtiquetas.Obtener(true);
-        foreach (var tamano in new[]{8f,7.5f,7f,6.5f,6f})
+        // Primero intenta el nombre completo hasta el mínimo existente. Solo entonces abrevia,
+        // reservando atributos íntegros, precio y geometría independiente del nombre.
+        foreach (var truncarNombre in new[]{false,true})
+        foreach (var tamano in truncarNombre ? new[]{6f} : new[]{8f,7.5f,7f,6.5f,6f})
         {
             var atributoTamano=MathF.Max(6,tamano-1.5f); const float precioTamano=10;
             var anchoTexto=logoX-margen-3;
             using var nombreFont=new SKFont(negrita,tamano); using var atributoFont=new SKFont(normal,atributoTamano);
             using var precioFont=new SKFont(negrita,precioTamano);
-            var nombre=Envolver(fila.Nombre,nombreFont,anchoTexto);
             var atributos=Envolver(fila.Atributos,atributoFont,anchoTexto);
-            var altura=nombre.Count*tamano*1.15f+atributos.Count*atributoTamano*1.15f+precioTamano+2+(atributos.Count>0?1:0);
-            if (altura>disponible || precioFont.MeasureText(precio)>ancho-2*margen) continue;
+            var reservado=atributos.Count*atributoTamano*1.15f+precioTamano+2+(atributos.Count>0?1:0);
+            var maxLineas=Math.Min(2,(int)MathF.Floor((disponible-reservado)/(tamano*1.15f)));
+            if(maxLineas<1 || atributos.Any(a=>atributoFont.MeasureText(a)>anchoTexto)
+                || precioFont.MeasureText(precio)>ancho-2*margen) continue;
+            var nombre=AjustarNombre(fila.Nombre,nombreFont,anchoTexto,maxLineas,truncarNombre);
+            if(nombre is null) continue;
             var textos=new List<TextoEtiqueta>(); var y=margen;
             foreach(var linea in nombre){textos.Add(new(linea,margen,y-nombreFont.Metrics.Ascent,tamano,true));y+=tamano*1.15f;}
             if(atributos.Count>0)y+=1;
@@ -92,6 +98,25 @@ internal static class DisenoEtiquetas
             return ServiceResult<DisenoEtiqueta>.Ok(new(ancho,alto,textos,barras,contornos,new(margen,separadorY,ancho-2*margen,punto)));
         }
         return ServiceResult<DisenoEtiqueta>.Failure($"El contenido de «{fila.Nombre}» no cabe en {perfil.AnchoMm} × {perfil.AltoMm} mm con texto legible y barras completas. Usa un perfil mayor o revisa los datos del producto.");
+    }
+
+    private static List<string>? AjustarNombre(string texto, SKFont font, float ancho, int maxLineas, bool truncar)
+    {
+        var lineas=Envolver(texto,font,ancho);
+        var desbordada=lineas.FindIndex(l=>font.MeasureText(l)>ancho);
+        if(lineas.Count<=maxLineas && desbordada<0) return lineas;
+        if(!truncar) return null;
+        var cantidad=desbordada>=0 ? Math.Min(maxLineas,desbordada+1) : maxLineas;
+        var resultado=lineas.Take(cantidad).ToList();
+        var ultima=resultado[^1].TrimEnd();
+        // Recorta por grafemas: no separa pares sustitutos, acentos combinados ni secuencias Unicode.
+        var original=ultima;
+        var elementos=StringInfo.ParseCombiningCharacters(original);
+        var longitud=elementos.Length;
+        while(font.MeasureText(ultima+"…")>ancho && longitud>0)
+            ultima=original[..elementos[--longitud]].TrimEnd();
+        resultado[^1]=ultima+"…";
+        return resultado;
     }
 
     private static List<string> Envolver(string texto, SKFont font, float ancho)

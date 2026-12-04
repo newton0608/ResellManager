@@ -6,6 +6,12 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 Sin cambios pendientes de release.
 
+## v1.5.1 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)
+
+Referencia: `3287af2a2d7e6100fbc701a0bb771e6ba3b14fb5`, árbol idéntico al candidato `d0f45df`. Desplegado el 03/12/2026 a las 23:41:06 en Guatemala mediante PR #35, sin migraciones. [Registro de producción](docs/deployment/produccion-v1-5-1-20261203.md). Aceptación funcional y física del hotfix pendiente.
+
+- Hotfix de etiquetas: nombres largos en el diseño compartido de vista previa, PDF y B1 con hasta dos líneas, reducción de 8 a 6 pt y puntos suspensivos como último recurso. Reserva espacio para los demás elementos y conserva sus validaciones; mantiene íntegros atributos, datos, Excel y snapshots. Desplegado y verificado técnicamente; aceptación funcional y física pendiente. [Contrato y validación](docs/modules/etiquetas-b1.md#diseño-y-geometría).
+
 ## v1.5.0 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)
 
 Referencia: `8bc5cb31bf1884124fd4066abd919e678eac7750`, árbol idéntico a `5c9f1ca` usado para construir la imagen desplegada el 03/12/2026 a las 22:59:44 en Guatemala. PR #31 y #32 fusionados. [Registro de producción](docs/deployment/produccion-v1-5-0-20261203.md). Aceptación general comunicada por el responsable; impresión física integrada pendiente.

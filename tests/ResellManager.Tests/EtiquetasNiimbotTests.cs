@@ -126,7 +126,7 @@ public sealed class EtiquetasNiimbotTests
     [InlineData("Fragancia concentrada de lavanda para uso diario", "Azul", 150)]
     [InlineData("CAMISA ÁMBAR EDICIÓN ESPECIAL PARA DAMA", "Azul", 9999.99)]
     [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", "", 120)]
-    public async Task NombreLargo_SinRecortarNiSolaparLogoPrecioOBarras(string nombre,string color,decimal precio)
+    public async Task NombreLargo_HastaDosLineasSinSolaparLogoPrecioOBarras(string nombre,string color,decimal precio)
     {
         await using var t=await TestDatabase.CreateAsync("PRO-000001");
         t.Producto.Nombre=nombre;t.Producto.Color=color;t.Producto.PrecioSugerido=precio;await t.Db.SaveChangesAsync();
@@ -137,8 +137,11 @@ public sealed class EtiquetasNiimbotTests
         var doc=XDocument.Parse(Encoding.UTF8.GetString(svg.Contenido));XNamespace ns="http://www.w3.org/2000/svg";
         var textos=doc.Root!.Elements(ns+"path").ToArray();
         var etiquetaPrecio=precio>0?"Q"+precio.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture):"Consultar precio";
-        var nombreImpreso=string.Join(" ",textos.Select(p=>p.Attribute("aria-label")!.Value).TakeWhile(v=>v!=etiquetaPrecio&&!v.StartsWith("Color:")));
-        Assert.Equal(nombre.Replace(" ",""),nombreImpreso.Replace(" ",""));
+        var lineasNombre=textos.Select(p=>p.Attribute("aria-label")!.Value).TakeWhile(v=>v!=etiquetaPrecio&&!v.StartsWith("Color:")).ToArray();
+        Assert.InRange(lineasNombre.Length,1,2);
+        var nombreImpreso=string.Join("",lineasNombre).Replace(" ","");
+        if(nombreImpreso.EndsWith("…")) Assert.StartsWith(nombreImpreso[..^1],nombre.Replace(" ",""));
+        else Assert.Equal(nombre.Replace(" ",""),nombreImpreso);
         var limites=textos.Select(p=>{using var path=SkiaSharp.SKPath.ParseSvgPathData(p.Attribute("d")!.Value);return path.Bounds;}).ToArray();
         for(var i=0;i<limites.Length;i++)for(var j=i+1;j<limites.Length;j++)Assert.False(limites[i].IntersectsWith(limites[j]));
         var logo=doc.Root.Elements(ns+"g").Single(g=>g.Attribute("aria-label")!.Value=="Virtuosa Store");
