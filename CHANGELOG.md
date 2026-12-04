@@ -4,6 +4,12 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
+Sin cambios pendientes de release.
+
+## v1.5.0 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)
+
+Referencia: `8bc5cb31bf1884124fd4066abd919e678eac7750`, árbol idéntico a `5c9f1ca` usado para construir la imagen desplegada el 03/12/2026 a las 22:59:44 en Guatemala. PR #31 y #32 fusionados. [Registro de producción](docs/deployment/produccion-v1-5-0-20261203.md). Aceptación general comunicada por el responsable; impresión física integrada pendiente.
+
 - Etiquetas: el registro manual exitoso limpia selección, copias, lote y vista previa. La impresión directa completa registra el resultado y solo tras éxito cierra el diálogo y limpia la pantalla; conserva estado y protección contra duplicados ante errores o envíos parciales, y mantiene preferencias locales. [Contrato](docs/modules/etiquetas-b1.md#finalización-y-nuevo-lote).
 - Etiquetas: búsqueda, selección y cantidades como flujo principal; impresión directa en diálogo adaptable con estado, vista previa, total y ajustes técnicos plegables. Conserva selección/conexión al cerrar y preferencias locales por dispositivo. Diseño único SVG/PDF/B1 con nombre/atributos a la izquierda, precio destacado, logo Virtuosa de contorno negro, división y código interno exacto legible debajo de las barras; mantiene 384 puntos imprimibles, Excel y protección contra duplicados. [Contrato y validación](docs/modules/etiquetas-b1.md).
 
@@ -24,7 +30,7 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 - Etiquetas: scanner reutilizado junto al buscador manual; selección local por códigos actuales/fabricante/alias, sin duplicar filas ni incrementar copias al repetir una lectura y conservando el lote al cancelar o fallar.
 - Costos desconocidos, migración acotada con respaldo/auditoría y notas de corrección con informes originales/revisados, sin utilidad ficticia.
 
-Implementado en rama, sin release ni despliegue. [Contratos y límites](docs/modules/operaciones-financieras-y-productos.md).
+Implementado y desplegado en v1.5.0. [Contratos y límites](docs/modules/operaciones-financieras-y-productos.md).
 
 ## v1.4.1 — tag del 22/10/2026
 

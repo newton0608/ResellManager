@@ -1,6 +1,6 @@
 # Impresión directa de etiquetas NIIMBOT B1
 
-Estado: conector del 02/12/2026 y reorganización/diseño del 03/12/2026 implementados en rama, sin despliegue. Conector integrado comprobado con impresoras simuladas; no se hicieron impresiones físicas. El usuario confirmó previamente la impresión del driver Bluetooth en iPhone con Bluefy. Esa prueba previa no acredita todavía esta integración ni el transporte USB físico.
+Estado: conector del 02/12/2026 y reorganización/diseño del 03/12/2026 implementados y desplegados en v1.5.0 el 03/12/2026. [Registro de producción](../deployment/produccion-v1-5-0-20261203.md). Conector integrado comprobado con impresoras simuladas; no se hicieron impresiones físicas. El usuario confirmó previamente la impresión del driver Bluetooth en iPhone con Bluefy. Esa prueba previa no acredita todavía esta integración ni el transporte USB físico.
 
 ## Flujo y cantidades
 
