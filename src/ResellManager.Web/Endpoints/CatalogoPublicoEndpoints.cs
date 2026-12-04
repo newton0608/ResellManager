@@ -61,10 +61,11 @@ public static class CatalogoPublicoEndpoints
                 ? Results.Ok(producto.Value) : Results.NotFound();
         });
 
-        catalogo.MapGet("/{productoId:int}/imagen", async (int productoId,
+        catalogo.MapGet("/{productoId:int}/imagen", async (int productoId, bool? miniatura,
             ICatalogoPublicoService servicio, CancellationToken ct) =>
         {
-            var imagen = await servicio.AbrirImagenPrincipalAsync(productoId, ct);
+            var imagen = miniatura == true ? await servicio.AbrirMiniaturaAsync(productoId, ct)
+                : await servicio.AbrirImagenPrincipalAsync(productoId, ct);
             return imagen.IsSuccess && imagen.Value is not null
                 ? Results.File(imagen.Value.Contenido, imagen.Value.ContentType)
                 : Results.NotFound();

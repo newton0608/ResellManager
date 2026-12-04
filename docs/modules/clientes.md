@@ -1,8 +1,16 @@
 # Clientes y actividad
 
+**Ampliación implementada en rama, sin despliegue:** [Movimientos, CF y operaciones de productos](operaciones-financieras-y-productos.md) describe los contratos nuevos y los límites de validación.
+
+
 **Estado: implementado.** Cliente es un maestro comercial, distinto de la cuenta
 Identity que inicia sesión. Nombres y teléfono son obligatorios. El módulo ofrece
 alta, edición, búsqueda por nombre/teléfono, listado y detalle con saldo/actividad.
+
+La [apertura de cartera](operaciones-financieras-y-productos.md#apertura-de-cartera)
+reutiliza esa búsqueda para seleccionar un cliente existente sin recapturar su
+identidad, y ofrece un modo de cliente nuevo con captura manual. Conserva el
+borrador global y la importación CSV; el alta y los saldos se aplican al confirmar.
 
 ## Contratos y límites
 

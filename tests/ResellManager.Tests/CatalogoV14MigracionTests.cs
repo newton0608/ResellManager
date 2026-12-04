@@ -60,7 +60,15 @@ public sealed class CatalogoV14MigracionTests
             var antes = await HuellaAsync(connection);
             await migrator.MigrateAsync();
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-            Assert.Equal(antes, await HuellaAsync(connection));
+            // Solo el código canónico cambia; el resto de la huella histórica se conserva.
+            var esperada = antes.Select(f => f
+                .Replace("Producto|1|PRO-HIST|", "Producto|1|PRO-000001|", StringComparison.Ordinal)
+                .Replace("Producto|2|PRO-SIN-FOTO|", "Producto|2|PRO-000002|", StringComparison.Ordinal));
+            Assert.Equal(esperada, await HuellaAsync(connection));
+            var alias = await db.CodigosAnterioresProducto.AsNoTracking().OrderBy(x => x.ProductoId).ToListAsync();
+            Assert.Collection(alias,
+                x => { Assert.Equal(1, x.ProductoId); Assert.Equal("PRO-HIST", x.CodigoAnterior); Assert.Equal("PRO-000001", x.CodigoNuevo); },
+                x => { Assert.Equal(2, x.ProductoId); Assert.Equal("PRO-SIN-FOTO", x.CodigoAnterior); Assert.Equal("PRO-000002", x.CodigoNuevo); });
             var portada = Assert.Single(await db.ProductoImagenes.AsNoTracking().ToListAsync());
             Assert.NotEqual(Guid.Empty, portada.Id);
             Assert.Equal(1, portada.ProductoId);

@@ -1,0 +1,40 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+<section class="min-w-0">
+    <div class="hidden"><AntiforgeryToken /></div>
+    <div @ref="Raiz" class="grid min-w-0 gap-4" data-b1-root></div>
+</section>
+@code {
+    [Parameter,EditorRequired] public Guid LoteId { get; set; }
+    [Parameter] public int Apertura { get; set; }
+    [Parameter] public EventCallback<bool> OcupadoChanged { get; set; }
+    [Parameter] public EventCallback ImpresionCompletada { get; set; }
+    private ElementReference Raiz;
+    private IJSObjectReference? Modulo;
+    private DotNetObjectReference<ImpresoraEtiquetasB1>? Referencia;
+    private Guid? Mostrado;
+    private int AperturaMostrada;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(Mostrado!=LoteId)
+        {
+            Modulo??=await JS.InvokeAsync<IJSObjectReference>("import","./etiquetas-b1.mjs");
+            Referencia??=DotNetObjectReference.Create(this);
+            await Modulo.InvokeVoidAsync("montar",Raiz,LoteId,Referencia);Mostrado=LoteId;
+        }
+        if(Apertura>0 && AperturaMostrada!=Apertura)
+        {
+            AperturaMostrada=Apertura;
+            await Modulo!.InvokeVoidAsync("abrir",Raiz);
+        }
+    }
+    [JSInvokable] public Task CambiarOcupacion(bool ocupado)=>OcupadoChanged.InvokeAsync(ocupado);
+    [JSInvokable] public Task RegistrarImpresion()=>ImpresionCompletada.InvokeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        if(Modulo is null)return;
+        try{await Modulo.InvokeVoidAsync("desmontar",Raiz);await Modulo.DisposeAsync();}
+        catch(JSDisconnectedException){}catch(TaskCanceledException){}
+        finally{Referencia?.Dispose();}
+    }
+}

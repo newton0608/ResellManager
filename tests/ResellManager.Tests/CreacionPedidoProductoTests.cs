@@ -69,8 +69,8 @@ public sealed class CreacionPedidoProductoTests
         Assert.True(primero.IsSuccess, primero.ErrorMessage);
         Assert.True(segundo.IsSuccess, segundo.ErrorMessage);
         Assert.Null(typeof(ProductoInput).GetProperty("CodigoInterno"));
-        Assert.Matches("^PRO-[A-F0-9]{32}$", primero.Value!.CodigoInterno);
-        Assert.Matches("^PRO-[A-F0-9]{32}$", segundo.Value!.CodigoInterno);
+        Assert.Matches("^PRO-[0-9]{6,}$", primero.Value!.CodigoInterno);
+        Assert.Matches("^PRO-[0-9]{6,}$", segundo.Value!.CodigoInterno);
         Assert.NotEqual(primero.Value.CodigoInterno, segundo.Value.CodigoInterno);
         Assert.Equal(codigoBarras, primero.Value.CodigoBarras);
         test.Db.ChangeTracker.Clear();
@@ -94,9 +94,7 @@ public sealed class CreacionPedidoProductoTests
     [InlineData("cam-001 ")]
     public async Task EditarHistorico_PreservaCodigoExactoSinNormalizar(string codigo)
     {
-        await using var test = await TestDatabase.CreateAsync();
-        test.Producto.CodigoInterno = codigo;
-        await test.Db.SaveChangesAsync();
+        await using var test = await TestDatabase.CreateAsync(codigo);
         var servicio = new ProductoService(test.Db);
         var anterior = await servicio.ObtenerPorIdAsync(test.Producto.Id);
         var modelo = ProductoFormModel.FromDto(anterior.Value!);

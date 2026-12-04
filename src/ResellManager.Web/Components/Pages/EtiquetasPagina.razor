@@ -1,0 +1,212 @@
+@page "/productos/etiquetas"
+@rendermode InteractiveServer
+@inject IEtiquetasService Etiquetas
+@inject IProductoService Productos
+@inject IConsultaProductoCodigoBarras ConsultaProductos
+@inject ILogger<EtiquetasPagina> Logger
+@using System.Globalization
+<PageTitle>Etiquetas de productos | ResellManager</PageTitle>
+<div class="min-w-0 space-y-5">
+    <h1 class="text-3xl font-bold">Etiquetas de productos</h1>
+    <p>Busca o escanea productos, configura sus copias y revisa las etiquetas antes de imprimir o exportar.</p>
+    @if(Error is not null) { <p role="alert" class="text-ui-danger">@Error</p> }
+    <section class="ui-card grid gap-4 p-5">
+        <h2 class="text-xl font-semibold">Seleccionar productos</h2>
+        <ProductoBuscador Id="producto-etiqueta" Seleccionado="Seleccionado" Deshabilitado="Ocupado" OnSeleccionado="Seleccionar" @key="VersionSeleccion" />
+        <BarcodeScanner Disabled="Ocupado" OnDetected="CodigoEscaneadoAsync" />
+        <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Seleccionado is null || YaAgregado(Seleccionado.Id))" @onclick="Agregar">Agregar al lote</button>
+        <ul class="m-0 grid list-none gap-3 p-0">
+            @foreach(var producto in Filas)
+            {
+                <li class="flex min-w-0 flex-wrap items-center justify-between gap-3" @key="producto.Id">
+                    <span class="min-w-0 flex-1 break-words">@producto.Nombre</span>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="grid gap-1" for="copias-etiqueta-@producto.Id">Copias
+                            <input id="copias-etiqueta-@producto.Id" class="ui-input w-24" type="number" min="1" max="1000" step="1" inputmode="numeric"
+                                   aria-label="Copias de @producto.Nombre" aria-invalid="@(!CopiasValidas(producto.Id) ? "true" : "false")"
+                                   aria-describedby="@(!CopiasValidas(producto.Id) ? $"copias-error-{producto.Id}" : null)"
+                                   value="@Copias[producto.Id]" @oninput="e=>CambiarCopias(producto.Id,e)" disabled="@Ocupado" />
+                        </label>
+                    <button type="button" class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>UsarExistencias(producto.Id)">Según existencias</button>
+                    <button type="button" class="ui-button border-ui-control bg-white" disabled="@Ocupado" aria-label="Quitar @producto.Nombre" @onclick="()=>Quitar(producto)">Quitar</button>
+                    </div>
+                    @if(!CopiasValidas(producto.Id)) { <p id="copias-error-@producto.Id" class="m-0 w-full text-sm text-ui-danger">Escribe un número entero entre 1 y 1000.</p> }
+                </li>
+            }
+        </ul>
+        <button type="button" class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Filas.Count==0)" @onclick="()=>UsarExistencias(null)">Usar existencias disponibles del lote</button>
+        <p role="status" aria-live="polite">Total de etiquetas: @(TotalEtiquetas?.ToString(CultureInfo.InvariantCulture) ?? "pendiente; revisa las copias.")</p>
+        <details class="min-w-0">
+            <summary class="ui-button border-ui-control bg-white">Perfil de impresión</summary>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <label>Ancho mm <input class="ui-input" type="number" min="20" max="200" step="0.1" @bind="Ancho" @bind:after="InvalidarPreparacion" disabled="@Ocupado" /></label>
+                <label>Alto mm <input class="ui-input" type="number" min="25" max="150" step="0.1" @bind="Alto" @bind:after="InvalidarPreparacion" disabled="@Ocupado" /></label>
+                <label>Margen mm <input class="ui-input" type="number" min="1" max="5" step="0.1" @bind="Margen" @bind:after="InvalidarPreparacion" disabled="@Ocupado" /></label>
+                <div><label for="etiquetas-dpi">Resolución dpi</label><select id="etiquetas-dpi" class="ui-input" @bind="Dpi" @bind:after="InvalidarPreparacion" disabled="@Ocupado"><option>203</option><option>300</option><option>600</option></select></div>
+            </div>
+        </details>
+        <div class="flex flex-wrap gap-3">
+            <button class="ui-button bg-ui-accent text-white" disabled="@(Ocupado || (Lote is null && (Filas.Count==0 || TotalEtiquetas is null)) || Lote?.Desactualizado==true)" @onclick="AbrirImpresionDirecta">Impresión directa</button>
+            <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Filas.Count==0 || TotalEtiquetas is null)" @onclick="Preparar">Preparar y revisar etiquetas</button>
+        </div>
+        @if(Lote is not null && !Lote.Desactualizado)
+        {
+            <ImpresoraEtiquetasB1 LoteId="Lote.Id" Apertura="AperturaImpresora" OcupadoChanged="b=>OcupadoImpresora=b" ImpresionCompletada="FinalizarImpresionDirecta" @key="Lote.Id" />
+        }
+    </section>
+    @if(Lote is not null)
+    {
+        <section class="ui-card grid min-w-0 gap-4 p-5">
+            <h2 class="text-xl font-semibold">Vista previa · @Lote.Filas.Count productos</h2>
+            <p>@Lote.Filas.Count productos · @Lote.Total etiquetas para NIIMBOT. El PDF conserva una página por producto.</p>
+            <p>@Lote.Perfil.AnchoMm × @Lote.Perfil.AltoMm mm · @Lote.Perfil.Dpi dpi. Vista ampliada; imprime el PDF al 100 %, sin ajustar a página.</p>
+            <p>@(Lote.ImpresoUtc is null?"Impresión física sin confirmar.":$"Impresión confirmada {Lote.ImpresoUtc:u}.")</p>
+            <a href="/productos/etiquetas?lote=@Lote.Id">Enlace a este lote</a>
+            @if(Lote.Desactualizado)
+            {
+                <p role="status">Este lote conserva datos o un formato anterior. Prepara una versión actualizada para imprimir; el historial original se mantiene.</p>
+                <button class="ui-button bg-ui-accent text-white" disabled="@Ocupado" @onclick="Actualizar">Actualizar productos del lote</button>
+            }
+            else
+            {
+                <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+                    @foreach(var fila in Lote.Filas)
+                    {
+                        <article class="grid min-w-0 gap-2 rounded-xl border border-solid border-ui-border bg-ui-canvas p-3" @key="fila.ProductoId">
+                            <h3 class="m-0 text-base font-semibold break-words">@fila.Nombre</h3>
+                            @if(fila.ErrorDiseno is not null) { <p class="break-words text-ui-danger">@fila.ErrorDiseno</p> }
+                            else { <img src="/etiquetas/@Lote.Id/vista/@(fila.ProductoId).svg" alt="Vista previa de etiqueta para @fila.Nombre" class="block h-auto w-full max-w-sm bg-white" width="500" height="300" loading="lazy" /> }
+                        </article>
+                    }
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <a class="ui-button bg-ui-accent text-white" href="/etiquetas/@Lote.Id/xlsx" download>Exportar Excel para NIIMBOT</a>
+                    @if(PdfDisponible) { <a class="ui-button border-ui-control bg-white" href="/etiquetas/@Lote.Id/pdf" download>Descargar PDF</a> }
+                    else { <p>El PDF no está disponible: revisa los límites indicados en las etiquetas. El Excel conserva los datos completos.</p> }
+                </div>
+                <p>En NIIMBOT vincula Nombre, Atributos y Precio a objetos de texto, y CodigoInterno a un objeto Code 128 con su código interno exacto legible debajo. Vincula Copias a la cantidad de impresiones; no a un objeto de texto de la etiqueta.</p>
+                <label class="flex min-h-11 items-center gap-3"><input type="checkbox" @bind="Impreso" disabled="@Ocupado" /> Confirmo que las etiquetas se imprimieron físicamente</label>
+                <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || !Impreso)" @onclick="ConfirmarImpresion">Registrar impresión realizada</button>
+            }
+        </section>
+    }
+</div>
+@code {
+    [SupplyParameterFromQuery(Name="lote")] public Guid? IdLote { get; set; }
+    private ProductoDto? Seleccionado;
+    private int Dpi=203;
+    private decimal Ancho=50,Alto=30,Margen=2;
+    private bool EnProceso,Impreso,OcupadoImpresora;
+    private int AperturaImpresora;
+    private int VersionSeleccion;
+    private bool Ocupado=>EnProceso || OcupadoImpresora;
+    private string? Error;
+    private string Clave=Guid.NewGuid().ToString("N");
+    private readonly List<ProductoDto> Filas=[];
+    private readonly Dictionary<int,string> Copias=[];
+    private bool YaAgregado(int id)=>Filas.Any(x=>x.Id==id);
+    private bool CopiasValidas(int id)=>Copias.TryGetValue(id,out var valor) && int.TryParse(valor,NumberStyles.None,CultureInfo.InvariantCulture,out var n) && n is >=1 and <=1000;
+    private int? TotalEtiquetas=>Filas.All(x=>CopiasValidas(x.Id)) ? Filas.Sum(x=>int.Parse(Copias[x.Id],CultureInfo.InvariantCulture)) : null;
+    private LoteEtiquetasDto? Lote;
+    private bool PdfDisponible=>Lote is not null && !Lote.Desactualizado && Lote.Filas.All(x=>x.ErrorDiseno is null);
+    private Guid? Cargado;
+    protected override async Task OnParametersSetAsync()
+    {
+        if(IdLote.HasValue && Cargado!=IdLote) await Ejecutar(async()=>{Cargado=IdLote;var r=await Etiquetas.ObtenerAsync(IdLote.Value);Lote=r.Value;Error=r.ErrorMessage;});
+    }
+    private void Seleccionar(ProductoDto? producto)
+    {
+        Seleccionado=producto;
+        Error=producto is not null && YaAgregado(producto.Id) ? "El producto ya fue agregado. Modifica sus copias en la lista." : null;
+    }
+    private Task CodigoEscaneadoAsync(string codigo)=>Ejecutar(async()=>
+    {
+        try
+        {
+            var producto=await ConsultaProductos.ObtenerPorCodigoBarrasAsync(codigo);
+            if(producto is null) { Error="No hay un producto registrado con ese código. Puedes continuar con la búsqueda manual.";return; }
+            Seleccionar(producto);
+        }
+        catch(InvalidOperationException ex) when(ex.Message.Contains("ambiguo",StringComparison.OrdinalIgnoreCase))
+        {
+            Error="El código coincide con varios productos. Usa la búsqueda manual para elegir uno.";
+        }
+        catch(Exception ex)
+        {
+            Logger.LogError(ex,"No fue posible buscar el producto escaneado para etiquetas.");
+            Error="No pudimos consultar el producto. Reintenta o continúa con la búsqueda manual.";
+        }
+    });
+    private void Agregar()
+    {
+        if(Ocupado || Seleccionado is null)return;
+        if(YaAgregado(Seleccionado.Id)){Error="El producto ya fue agregado. Modifica sus copias en la lista.";return;}
+        if(Filas.Count>=500){Error="Selecciona como máximo 500 productos distintos.";return;}
+        Filas.Add(Seleccionado);Copias[Seleccionado.Id]="1";Seleccionado=null;Error=null;InvalidarPreparacion();
+    }
+    private void Quitar(ProductoDto producto)
+    {
+        if(Ocupado)return;
+        Filas.Remove(producto);Copias.Remove(producto.Id);InvalidarPreparacion();
+    }
+    private void CambiarCopias(int id,ChangeEventArgs e)
+    {
+        if(Ocupado || !YaAgregado(id))return;
+        Copias[id]=e.Value?.ToString()??"";InvalidarPreparacion();
+    }
+    private void InvalidarPreparacion(){AperturaImpresora=0;Lote=null;Impreso=false;Clave=Guid.NewGuid().ToString("N");}
+    private Task UsarExistencias(int? id)=>Ejecutar(async()=>
+    {
+        var ids=Filas.Where(f=>id is null || f.Id==id).Select(f=>f.Id).ToArray();
+        var r=await Etiquetas.CopiasPorExistenciasAsync(ids);
+        if(!r.IsSuccess){Error=r.ErrorMessage;return;}
+        foreach(var fila in r.Value!)Copias[fila.ProductoId]=fila.Copias.ToString(CultureInfo.InvariantCulture);
+        InvalidarPreparacion();
+        if(r.Value!.Any(f=>f.Copias==0))Error="Hay productos sin existencias físicas libres. Quítalos del lote o escribe una cantidad manual.";
+        else if(r.Value.Any(f=>f.Copias>1000))Error="Algún producto supera 1000 existencias. Divide su impresión en lotes.";
+    });
+    private Task Preparar()=>Ejecutar(async()=>{AperturaImpresora=0;await PrepararCore();});
+    private Task AbrirImpresionDirecta()=>Ejecutar(async()=>
+    {
+        if(Lote is null)await PrepararCore();
+        if(Lote is not null && !Lote.Desactualizado)AperturaImpresora++;
+    });
+    private async Task PrepararCore()
+    {
+        if(TotalEtiquetas is null){Error="Las copias deben ser números enteros entre 1 y 1000 por producto.";return;}
+        var r=await Etiquetas.PrepararAsync(Filas.Select(x=>new CopiasEtiquetaInput(x.Id,int.Parse(Copias[x.Id],CultureInfo.InvariantCulture))).ToArray(),new(Ancho,Alto,Margen,Dpi),Clave);
+        if(r.IsSuccess){Lote=r.Value;Impreso=false;Clave=Guid.NewGuid().ToString("N");}else Error=r.ErrorMessage;
+    }
+    private Task Actualizar()=>Ejecutar(async()=>
+    {
+        if(Lote is null)return;
+        var actuales=new List<ProductoDto>();
+        foreach(var fila in Lote.Filas){var r=await Productos.ObtenerPorIdAsync(fila.ProductoId);if(!r.IsSuccess){Error=r.ErrorMessage;return;}actuales.Add(r.Value!);}
+        Copias.Clear();foreach(var fila in Lote.Filas)Copias[fila.ProductoId]=fila.Copias.ToString(CultureInfo.InvariantCulture);
+        Filas.Clear();Filas.AddRange(actuales);Clave=Guid.NewGuid().ToString("N");
+        await PrepararCore();
+    });
+    private Task ConfirmarImpresion()=>Ejecutar(async()=>
+    {
+        if(Lote is null || !Impreso)return;
+        await RegistrarImpresion();
+    });
+    private async Task FinalizarImpresionDirecta()
+    {
+        if(!await RegistrarImpresion())throw new InvalidOperationException(Error??"No se confirmó el registro de impresión.");
+    }
+    private async Task<bool> RegistrarImpresion()
+    {
+        if(Lote is null)return false;
+        var r=await Etiquetas.ConfirmarImpresionAsync(Lote.Id);Error=r.ErrorMessage;
+        if(!r.IsSuccess)return false;
+        Seleccionado=null;Filas.Clear();Copias.Clear();VersionSeleccion++;
+        InvalidarPreparacion();OcupadoImpresora=false;
+        return true;
+    }
+    private async Task Ejecutar(Func<Task> accion)
+    {
+        if(Ocupado)return;EnProceso=true;Error=null;
+        try{await accion();}catch{Error="No se confirmó el resultado. Reintenta sin cambiar los datos.";}finally{EnProceso=false;}
+    }
+}

@@ -1,0 +1,56 @@
+@inject IFinanzasService Finanzas
+
+<ConfirmacionOperacion Titulo="Revertir ajuste" TextoEditar="Cancelar" TextoConfirmar="@(Revision is null ? "Revisar reversión" : "Confirmar reversión")"
+                       Ocupado="Ocupado" Error="@Error" OnEditar="Cancelar" OnConfirmar="Continuar">
+    <p>Cliente: <strong>@Original.Cliente</strong></p>
+    <p>Ajuste original: <span class="break-all">@Original.Id</span></p>
+    <p>@Original.Fecha.ToString("dd/MM/yyyy") · @Original.Descripcion</p>
+    <p>Importe original: Q @Original.Importe.ToString("N2")</p>
+    <p>Importe inverso fijo: <strong>Q @((-Original.Importe).ToString("N2"))</strong></p>
+    <label>Motivo obligatorio <textarea class="ui-input" required maxlength="1000" @bind="Motivo" disabled="@(Revision is not null || Ocupado)"></textarea></label>
+    @if (Revision is not null)
+    {
+        <dl>
+            <dt>Saldo anterior</dt><dd>Q @Revision.SaldoAnterior.ToString("N2")</dd>
+            <dt>Cambio</dt><dd>Q @Revision.Cambio.ToString("N2")</dd>
+            <dt>Saldo resultante</dt><dd>Q @Revision.SaldoResultante.ToString("N2")</dd>
+        </dl>
+        <p>Confirma explícitamente la reversión. El saldo se volverá a validar al confirmar. El ajuste original se conserva en el historial.</p>
+    }
+</ConfirmacionOperacion>
+
+@code {
+    [Parameter, EditorRequired] public MovimientoDto Original { get; set; } = null!;
+    [Parameter] public EventCallback Cancelar { get; set; }
+    [Parameter] public EventCallback<ResultadoAjusteDto> Guardado { get; set; }
+    private string Motivo { get; set; } = "";
+    private string? Error { get; set; }
+    private bool Ocupado { get; set; }
+    private ResultadoAjusteDto? Revision { get; set; }
+    private string Clave { get; } = Guid.NewGuid().ToString("N");
+
+    private async Task Continuar()
+    {
+        if (Ocupado) return;
+        Ocupado = true;
+        Error = null;
+        try
+        {
+            if (Original.Revertido || Original.Tipo != "Ajuste" || !Original.ClienteId.HasValue || !Guid.TryParse(Original.Id, out var id))
+            { Error = "Este movimiento no permite una reversión."; return; }
+            if (string.IsNullOrWhiteSpace(Motivo)) { Error = "Introduce un motivo."; return; }
+            if (Revision is null)
+            {
+                var revision = await Finanzas.RevisarAjusteAsync(Original.ClienteId.Value, -Original.Importe);
+                if (revision.IsSuccess) Revision = revision.Value;
+                else Error = revision.ErrorMessage;
+                return;
+            }
+            var resultado = await Finanzas.RevertirAsync(id, Motivo, Clave);
+            if (resultado.IsSuccess) await Guardado.InvokeAsync(resultado.Value!);
+            else Error = resultado.ErrorMessage;
+        }
+        catch { Error = "No se confirmó el resultado. Conserva los datos y reintenta con la misma operación."; }
+        finally { Ocupado = false; }
+    }
+}

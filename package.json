@@ -3,18 +3,25 @@
   "private": true,
   "scripts": {
     "css:watch": "node --import ./scripts/tailwind-resolver.mjs ./node_modules/@tailwindcss/cli/dist/index.mjs -i ./src/ResellManager.Web/Styles/tailwind.css -o ./src/ResellManager.Web/wwwroot/css/tailwind.css --watch",
-    "css:build": "npm run scanner:vendor && node --import ./scripts/tailwind-resolver.mjs ./node_modules/@tailwindcss/cli/dist/index.mjs -i ./src/ResellManager.Web/Styles/tailwind.css -o ./src/ResellManager.Web/wwwroot/css/tailwind.css --minify",
+    "css:build": "npm run scanner:vendor && npm run etiquetas:vendor && node --import ./scripts/tailwind-resolver.mjs ./node_modules/@tailwindcss/cli/dist/index.mjs -i ./src/ResellManager.Web/Styles/tailwind.css -o ./src/ResellManager.Web/wwwroot/css/tailwind.css --minify",
     "scanner:vendor": "node ./scripts/sync-scanner-vendor.mjs",
-    "test:js": "node --test tests/barcode-scanner.test.mjs tests/ResellManager.Tests/*.test.cjs",
+    "test:js": "node --test tests/barcode-scanner.test.mjs tests/ResellManager.Tests/*.test.cjs tests/etiquetas-b1.test.mjs",
     "qa:scanner": "node tests/barcode-scanner.browser.mjs",
     "qa:catalogo": "node tests/catalogo.browser.mjs",
     "qa:productos": "node tests/productos.browser.mjs",
+    "qa:finanzas": "node tests/finanzas-productos.browser.mjs",
+    "qa:etiquetas": "node tests/etiquetas-codigos.browser.mjs",
     "qa:scanner-operativo": "node tests/scanner-operativo.browser.mjs",
-    "qa:scanner-operativo-interactivo": "node tests/scanner-operativo-interactivo.browser.mjs"
+    "qa:scanner-operativo-interactivo": "node tests/scanner-operativo-interactivo.browser.mjs",
+    "etiquetas:vendor": "node scripts/sync-etiquetas-vendor.mjs",
+    "qa:etiquetas-b1": "node tests/etiquetas-b1.browser.mjs"
   },
   "devDependencies": {
     "@ericblade/quagga2": "1.11.0",
+    "@mmote/niimbluelib": "0.49.1",
     "@tailwindcss/cli": "4.3.3",
+    "esbuild": "0.28.2",
+    "niimbot-web-bluetooth": "2.6.0",
     "tailwindcss": "4.3.3"
   },
   "overrides": {

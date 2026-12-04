@@ -1,0 +1,4 @@
+/* Incluye los resultados del buscador compartido sin alterar otras páginas. */
+.apertura-cartera ::deep .ui-button {
+    box-sizing: border-box;
+}

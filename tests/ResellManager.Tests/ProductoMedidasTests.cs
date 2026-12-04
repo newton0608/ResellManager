@@ -267,7 +267,12 @@ public sealed class ProductoMedidasTests
         await migrator.MigrateAsync();
 
         var producto = await db.Productos.AsNoTracking()
-            .SingleAsync(x => x.CodigoInterno == "PROD-HISTORICO");
+            .SingleAsync(x => x.Id == 1);
+        Assert.Equal("PRO-000001", producto.CodigoInterno);
+        var alias = await db.CodigosAnterioresProducto.AsNoTracking().SingleAsync();
+        Assert.Equal(producto.Id, alias.ProductoId);
+        Assert.Equal("PROD-HISTORICO", alias.CodigoAnterior);
+        Assert.Equal(producto.CodigoInterno, alias.CodigoNuevo);
         Assert.Equal("Producto histórico", producto.Nombre);
         Assert.Equal("Sin alteraciones", producto.Descripcion);
         Assert.Equal(75.5m, producto.PrecioSugerido);

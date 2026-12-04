@@ -1,0 +1,16 @@
+<div class="store-variant-image">
+    <ImagenCatalogo ProductoId="Variante.ProductoId" Nombre="@Variante.Nombre" TieneImagen="Variante.TieneImagenPrincipal" Decorativa="true" Miniatura="true" />
+    @if (!Variante.Disponible) { <strong class="store-variant-soldout">Agotado</strong> }
+</div>
+<div class="store-variant-copy">
+    @foreach (var atributo in Atributos)
+    {
+        <span>@atributo.Key: @atributo.Value</span>
+    }
+    <strong>@CatalogoPresentacion.Precio(Variante.PrecioPublico)</strong>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public VarianteDto Variante { get; set; } = null!;
+    [Parameter] public IReadOnlyDictionary<string, string> Atributos { get; set; } = new Dictionary<string, string>();
+}

@@ -1,0 +1,3 @@
+Bluetooth: iscarelli/niimbot-web-bluetooth 2.6.0 (MIT), copia sin cambios.
+USB: MultiMote/niimbluelib 0.49.1 (MIT), bundle navegador.
+Generado por scripts/sync-etiquetas-vendor.mjs; versiones e integridad en package-lock.json.

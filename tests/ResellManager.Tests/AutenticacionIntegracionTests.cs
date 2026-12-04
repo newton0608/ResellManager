@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using ResellManager.Web.Finanzas;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Text;
@@ -32,6 +37,100 @@ public sealed class AutenticacionIntegracionTests : PruebaWebAislada
         var respuesta = await cliente.GetAsync("/");
 
         AssertRedirigeAlLogin(respuesta);
+    }
+
+    [Theory]
+    [InlineData("/clientes/apertura")]
+    [InlineData("/movimientos")]
+    [InlineData("/ventas/anulaciones-cf")]
+    [InlineData("/informes/movimientos/xlsx")]
+    [InlineData("/informes/movimientos/pdf")]
+    [InlineData("/informes/cliente/xlsx?cliente=1")]
+    [InlineData("/informes/cliente/pdf?cliente=1")]
+    [InlineData("/informes/apertura/xlsx")]
+    [InlineData("/informes/apertura/pdf")]
+    [InlineData("/informes/ventas-cf/xlsx")]
+    [InlineData("/informes/ventas-cf/pdf")]
+    [InlineData("/costos/informe/xlsx?desde=2026-01-01&hasta=2026-12-31")]
+    [InlineData("/etiquetas/11111111-1111-1111-1111-111111111111/pdf")]
+    [InlineData("/etiquetas/11111111-1111-1111-1111-111111111111/vista/1.svg")]
+    public async Task RutasFinancierasYProductos_ExigenSesion(string ruta)
+    {
+        using var cliente=CrearCliente();
+        AssertRedirigeAlLogin(await cliente.GetAsync(ruta));
+    }
+
+    [Theory]
+    [InlineData("movimientos", "xlsx")]
+    [InlineData("movimientos", "pdf")]
+    [InlineData("cliente", "xlsx")]
+    [InlineData("cliente", "pdf")]
+    [InlineData("apertura", "xlsx")]
+    [InlineData("apertura", "pdf")]
+    [InlineData("ventas-cf", "xlsx")]
+    [InlineData("ventas-cf", "pdf")]
+    public async Task CuentaIdentitySinDesignacionAdministrativa_ExportaInformesPrivados(string informe,string formato)
+    {
+        using var cliente=CrearCliente();
+        await IniciarSesionAsync(cliente,AplicacionAutenticacionFactory.ContrasenaValida);
+        using var respuesta=await cliente.GetAsync($"/informes/{informe}/{formato}?cliente=1");
+        Assert.Equal(HttpStatusCode.OK,respuesta.StatusCode);
+        Assert.True(respuesta.Headers.CacheControl!.NoStore);
+        Assert.Equal(formato=="xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf",respuesta.Content.Headers.ContentType!.MediaType);
+        var contenido=await respuesta.Content.ReadAsByteArrayAsync();
+        Assert.True(contenido.Length>100);
+        Assert.StartsWith(formato=="xlsx" ? "PK" : "%PDF-",Encoding.ASCII.GetString(contenido[..5]));
+    }
+
+    [Theory]
+    [InlineData("/clientes/apertura", "Preparar deudas")]
+    [InlineData("/movimientos", "Crear ajuste")]
+    [InlineData("/ventas/anulaciones-cf", "Anulaciones de Consumidor Final")]
+    public async Task CuentaIdentitySinDesignacionAdministrativa_AccedeAPantallasFinancieras(string ruta,string texto)
+    {
+        using var cliente=CrearCliente();
+        await IniciarSesionAsync(cliente,AplicacionAutenticacionFactory.ContrasenaValida);
+        using var respuesta=await cliente.GetAsync(ruta);
+        Assert.Equal(HttpStatusCode.OK,respuesta.StatusCode);
+        var contenido=WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
+        Assert.Contains(texto,contenido);
+        Assert.DoesNotContain("requiere autorización administrativa",contenido);
+    }
+
+    [Theory]
+    [InlineData(false, "inexistente")]
+    [InlineData(true, "inexistente")]
+    [InlineData(true, null)]
+    public async Task CuentaOperativa_SinAutenticacionOIdentityExistente_NoConcedeActor(bool autenticado,string? id)
+    {
+        await using var scope=factory.Services.CreateAsyncScope();
+        var claims=id is null ? Array.Empty<Claim>() : [new Claim(ClaimTypes.NameIdentifier,id)];
+        var principal=new ClaimsPrincipal(new ClaimsIdentity(claims,autenticado ? "Prueba" : null));
+        var contexto=new HttpContextAccessor { HttpContext=new DefaultHttpContext { User=principal } };
+        var acceso=new CuentaOperativaActual(new EstadoPrueba(principal),contexto,
+            new ConfigurationBuilder().Build(),scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>());
+        Assert.Null(await acceso.ObtenerAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CuentaOperativa_IdentityRealSinConcesion_RecuperaActorEnPeticionYCircuito(bool circuito)
+    {
+        await using var scope=factory.Services.CreateAsyncScope();
+        var usuarios=scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var usuario=await usuarios.FindByEmailAsync(AplicacionAutenticacionFactory.CorreoUsuario);
+        Assert.NotNull(usuario);
+        var principal=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,usuario.Id)],"Prueba"));
+        var contexto=new HttpContextAccessor { HttpContext=circuito ? null : new DefaultHttpContext { User=principal } };
+        var acceso=new CuentaOperativaActual(new EstadoPrueba(principal),contexto,new ConfigurationBuilder().Build(),usuarios);
+        var actor=await acceso.ObtenerAsync();
+        Assert.NotNull(actor); Assert.Equal(usuario.Id,actor.UsuarioId); Assert.False(actor.Administrador);
+    }
+
+    private sealed class EstadoPrueba(ClaimsPrincipal principal) : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(principal));
     }
 
     [Fact]
@@ -303,7 +402,7 @@ public sealed class AutenticacionIntegracionTests : PruebaWebAislada
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         HtmlPrueba.TituloPrincipal(contenido, "titulo-dashboard", "Inicio");
-        Assert.Contains("Ganancia total", contenido);
+        Assert.Contains("Utilidad calculable", contenido);
         Assert.Contains(codigoVenta, contenido);
         Assert.Contains(nombreCliente, contenido);
         Assert.Contains("Q 321.45", contenido);

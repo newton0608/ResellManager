@@ -36,7 +36,7 @@ Backup manual y restore real fueron probados; el timer systemd está instalado, 
 
 ✅ Pedidos.
 
-✅ Pedido normal con código automático `PED-<GUID>` y Venta desde pedido con `VEN-<GUID>`, estables durante los reintentos del formulario. Producto nuevo recibe `PRO-<GUID>` generado en backend, sin captura manual; editar no modifica el código y conserva exactamente los históricos. Las búsquedas existentes se mantienen.
+✅ Pedido normal con código automático `PED-<GUID>` y Venta desde pedido con `VEN-<GUID>`, estables durante los reintentos del formulario. Producto recibió originalmente `PRO-<GUID>` generado en backend, sin captura manual. La actualización aprobada del 29/11/2026 en rama incorpora `PRO-000001` ampliable y migración/alias, con Id y datos comerciales conservados; no está desplegada. Editar no cambia el código. [Contrato vigente de códigos](15_CodigosYCanalesVenta.md).
 
 ✅ Nuevo pedido manual solo permite Importación, Catálogo y Apartado, con validación también en el servicio. `TipoPedido.VentaDirecta` permanece en dominio, reservado al flujo específico Venta Directa que genera su Pedido automáticamente con CanalVenta.Presencial.
 
