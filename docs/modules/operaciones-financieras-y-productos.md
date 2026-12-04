@@ -1,6 +1,6 @@
 # Movimientos financieros CF y operaciones de productos
 
-**Estado:** implementación en rama de trabajo, sin release ni despliegue. La validación y los límites de aceptación se registran al final de esta guía.
+**Estado:** implementado y desplegado en v1.5.0 el 03/12/2026. [Registro de producción](../deployment/produccion-v1-5-0-20261203.md). La validación y los límites de aceptación se registran al final de esta guía.
 
 Esta ampliación incorpora apertura de cartera, ajustes auditables y venta a Consumidor Final, junto con operaciones de precios, variantes, etiquetas y costos desconocidos. Los contratos funcionales se conservan en [Movimientos y CF](requisitos-movimientos-ajustes-y-consumidor-final.md) y [Productos y Catálogo](requisitos-productos-catalogo-etiquetas-costos.md). El catálogo sigue siendo de lectura y este desarrollo no añade FEL, carrito ni pagos online.
 

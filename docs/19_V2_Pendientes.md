@@ -1,5 +1,7 @@
 # V2 — Pendientes y mejoras futuras
 
+Cierre 03/12/2026: la ampliación financiera y de productos, incluidas etiquetas y migración de códigos, está desplegada en v1.5.0. Los estados históricos de implementación en rama se conservan como antecedentes; la impresión física integrada y las funciones futuras no quedan certificadas. [Registro](deployment/produccion-v1-5-0-20261203.md).
+
 Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados en rama. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](modules/etiquetas-b1.md); aceptación física sigue pendiente.
 
 Este documento reúne planificación posterior al alcance original V1. Algunas piezas se adelantaron y ya existen en la base auditada el 05/10/2026; se distingue su estado para no repetir implementaciones.

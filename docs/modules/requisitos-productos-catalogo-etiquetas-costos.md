@@ -1,6 +1,6 @@
 # ResellManager y Virtuosa Store — Requisitos de productos, catálogo, precios, etiquetas y costos desconocidos
 
-> **Estado:** Especificación funcional aprobada; implementación en rama de trabajo, sin despliegue. [Contratos y límites de aceptación](operaciones-financieras-y-productos.md), incluida la validación física pendiente de etiquetas/NIIMBOT.
+> **Estado:** Especificación funcional aprobada; implementación desplegada en v1.5.0; [registro de producción](../deployment/produccion-v1-5-0-20261203.md). [Contratos y límites de aceptación](operaciones-financieras-y-productos.md), incluida la validación física pendiente de etiquetas/NIIMBOT.
 > **Fecha inicial:** 2026-11-11
 > **Actualización funcional:** 2026-11-30: mejora incremental aprobada de Copias numéricas por producto en Excel y scanner existente en Etiquetas. La base de códigos cortos/migración y diseño 50 × 30 mm del 29/11 fue comprobada en Preview; no se modifica. Conserva lo aprobado sobre costos, reportes y catálogo.
 > **Actualización 2026-12-02:** la B1 física ya está disponible con rollo original 50 × 30 mm; el usuario validó previamente el driver Bluetooth en iPhone/Bluefy. Implementada la [integración directa Bluetooth/USB](etiquetas-b1.md), con cantidades por existencias libres, ajustes, preview y bloqueo de reenvíos; comprobación integrada física todavía pendiente. Las referencias a compra provisional y evaluación de hardware siguientes corresponden al análisis anterior.
