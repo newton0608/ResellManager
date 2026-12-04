@@ -350,7 +350,7 @@ marcadas como análisis; un agente no las transforma en reglas aprobadas.
 
 ## 028 Hechos financieros auditables y costos revisables sin sobrescribir originales
 
-**Estado:** requisitos aprobados el 22/11/2026 e implementación validada en rama; sin release ni despliegue. [Contrato canónico](modules/operaciones-financieras-y-productos.md) y [validación](auditorias/movimientos-ajustes-cf-productos-20261123.md).
+**Estado:** requisitos aprobados el 22/11/2026 e implementación desplegada en v1.5.0; [registro de producción](deployment/produccion-v1-5-0-20261203.md). [Contrato canónico](modules/operaciones-financieras-y-productos.md) y [validación](auditorias/movimientos-ajustes-cf-productos-20261123.md).
 
 El saldo sigue derivado e incorpora apertura global única y ajustes/reversiones inmutables. CF conserva pedido técnico y ausencia de cliente, con datos ocasionales en la venta y cobros propios; pedido, venta, inventario y cobros se confirman de forma atómica e idempotente. Su anulación completa distingue decisión, dinero efectivamente devuelto y recepción de mercancía apta/no apta.
 

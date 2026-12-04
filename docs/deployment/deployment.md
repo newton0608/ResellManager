@@ -8,7 +8,11 @@ de scanner, etiquetas y esbuild se instalan desde `package-lock.json` con
 `npm ci --include=dev`; los estilos y sus fuentes se copian desde
 `src/ResellManager.Web/`. `.dockerignore` conserva estas entradas en el contexto.
 
-## Instalación activa — v1.4.1, aceptada en producción el 22/10/2026
+## Instalación activa — v1.5.0, 03/12/2026
+
+La imagen construida desde `5c9f1ca` y el árbol idéntico de `8bc5cb3` está activa. Las tres migraciones EF se ensayaron en copia aislada y se verificaron en producción con respaldo consistente: 225 productos y alias, 21 tablas preexistentes conservadas, integridad/FK correctas. [Registro de activación](produccion-v1-5-0-20261203.md). Aceptación general comunicada; impresión física integrada pendiente.
+
+## Instalación anterior — v1.4.1, aceptada en producción el 22/10/2026
 
 El hotfix de productos del [PR #30](https://github.com/newton0608/ResellManager/pull/30)
 está activo desde el commit `5e16db0`, identificado por el tag `v1.4.1`.
@@ -409,7 +413,7 @@ limpiezas masivas de derivados como parte de un rollback ordinario.
 
 ## Migración de códigos de Producto
 
-**Cambio preparado y probado solo en bases sintéticas y copias de prueba; no ejecutado sobre producción.** `20261130032356_CodigosProductosCortos` se aplica automáticamente mediante el inicializador EF habitual. No requiere que el usuario edite registros ni ejecute SQL manual para convertirlos. La fecha técnica del identificador usa UTC; la aprobación funcional es del 29/11/2026 en Guatemala.
+**Cambio aplicado y verificado en producción el 03/12/2026.** Véase el [registro de activación](produccion-v1-5-0-20261203.md). El procedimiento siguiente se conserva como referencia de preparación y recuperación. `20261130032356_CodigosProductosCortos` se aplica automáticamente mediante el inicializador EF habitual. No requiere que el usuario edite registros ni ejecute SQL manual para convertirlos. La fecha técnica del identificador usa UTC; la aprobación funcional es del 29/11/2026 en Guatemala.
 
 Antes de cualquier despliegue autorizado:
 
