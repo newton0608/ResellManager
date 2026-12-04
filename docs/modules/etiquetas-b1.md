@@ -2,7 +2,7 @@
 
 Estado: conector del 02/12/2026 y reorganización/diseño del 03/12/2026 implementados y desplegados en v1.5.0 el 03/12/2026. [Registro de producción](../deployment/produccion-v1-5-0-20261203.md). Conector integrado comprobado con impresoras simuladas; no se hicieron impresiones físicas. El usuario confirmó previamente la impresión del driver Bluetooth en iPhone con Bluefy. Esa prueba previa no acredita todavía esta integración ni el transporte USB físico.
 
-Hotfix de nombres largos implementado localmente, pendiente de release/despliegue: el nombre se adapta visualmente sin bloquear por su longitud un perfil que admite los demás elementos. El estado desplegado descrito arriba corresponde a la versión anterior.
+Hotfix de nombres largos desplegado en v1.5.1: el nombre se adapta visualmente sin bloquear por su longitud un perfil que admite los demás elementos. [Registro de producción](../deployment/produccion-v1-5-1-20261203.md). Aceptación funcional y física pendiente.
 
 ## Flujo y cantidades
 
