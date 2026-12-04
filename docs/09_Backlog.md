@@ -1,6 +1,6 @@
 # Backlog
 
-- [x] Hotfix 03/12/2026: ajuste visual de nombres largos en SVG/PDF/B1 (dos líneas, 8–6 pt y puntos suspensivos), con atributos y datos completos; implementado localmente, pendiente de release/despliegue. [Contrato](modules/etiquetas-b1.md#diseño-y-geometría).
+- [x] Hotfix 03/12/2026: ajuste visual de nombres largos en SVG/PDF/B1 (dos líneas, 8–6 pt y puntos suspensivos), con atributos y datos completos; desplegado en v1.5.1; aceptación funcional/física pendiente. [Contrato](modules/etiquetas-b1.md#diseño-y-geometría).
 
 - [x] 03/12/2026: despliegue v1.5.0, integración PR #31/#32 y tres migraciones EF verificadas; [registro](deployment/produccion-v1-5-0-20261203.md). Pendiente aceptación física de impresión integrada.
 

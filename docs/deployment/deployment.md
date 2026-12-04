@@ -8,9 +8,13 @@ de scanner, etiquetas y esbuild se instalan desde `package-lock.json` con
 `npm ci --include=dev`; los estilos y sus fuentes se copian desde
 `src/ResellManager.Web/`. `.dockerignore` conserva estas entradas en el contexto.
 
-## Instalación activa — v1.5.0, 03/12/2026
+## Instalación activa — v1.5.1, 03/12/2026
 
-La imagen construida desde `5c9f1ca` y el árbol idéntico de `8bc5cb3` está activa. Las tres migraciones EF se ensayaron en copia aislada y se verificaron en producción con respaldo consistente: 225 productos y alias, 21 tablas preexistentes conservadas, integridad/FK correctas. [Registro de activación](produccion-v1-5-0-20261203.md). Aceptación general comunicada; impresión física integrada pendiente.
+Hotfix de nombres largos en etiquetas, sin cambios de esquema ni infraestructura. Imagen construida desde `d0f45df`, árbol idéntico a `3287af2`; respaldo consistente, arranque aislado y health productivo correctos. [Registro](produccion-v1-5-1-20261203.md). Aceptación funcional y física pendiente.
+
+## Instalación anterior — v1.5.0, 03/12/2026
+
+La imagen construida desde `5c9f1ca` y el árbol idéntico de `8bc5cb3` estuvo activa. Las tres migraciones EF se ensayaron en copia aislada y se verificaron en producción con respaldo consistente: 225 productos y alias, 21 tablas preexistentes conservadas, integridad/FK correctas. [Registro de activación](produccion-v1-5-0-20261203.md). Aceptación general comunicada; impresión física integrada pendiente.
 
 ## Instalación anterior — v1.4.1, aceptada en producción el 22/10/2026
 

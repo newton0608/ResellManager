@@ -1,10 +1,10 @@
 # Roadmap
 
-Hotfix 03/12/2026 implementado localmente, pendiente de release/despliegue: nombres largos ajustados visualmente en el diseño común SVG/PDF/B1. [Contrato](docs/modules/etiquetas-b1.md#diseño-y-geometría).
+Hotfix 03/12/2026 desplegado en v1.5.1; aceptación funcional/física pendiente: nombres largos ajustados visualmente en el diseño común SVG/PDF/B1. [Contrato](docs/modules/etiquetas-b1.md#diseño-y-geometría).
 
 Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados y desplegados en v1.5.0. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](docs/modules/etiquetas-b1.md); aceptación física sigue pendiente.
 
-Resumen de planificación desde una V1 productiva. Versión global actual: **`v1.5.0`** (`8bc5cb3`), con [producción verificada el 03/12/2026](docs/deployment/produccion-v1-5-0-20261203.md). Los bloques V2/V3 son planificación; solo las piezas marcadas explícitamente como implementadas, como el scanner V2.1, están entregadas.
+Resumen de planificación desde una V1 productiva. Versión global actual: **`v1.5.1`** (`3287af2`), con [producción verificada técnicamente el 03/12/2026](docs/deployment/produccion-v1-5-1-20261203.md). Los bloques V2/V3 son planificación; solo las piezas marcadas explícitamente como implementadas, como el scanner V2.1, están entregadas.
 
 Actualización 02/12/2026 de etiquetas: [impresión directa opcional B1 por Bluetooth/Bluefy y USB](docs/modules/etiquetas-b1.md) implementada, con existencias libres, preview 384 puntos, ajustes y bloqueo persistente de reenvíos. Verificada con simuladores; sigue pendiente la aceptación física autorizada de esta integración.
 
