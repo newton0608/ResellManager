@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
+using ResellManager.Application.Common;
 using ResellManager.Application.DTOs;
 using ResellManager.Application.Interfaces;
 using ResellManager.Infrastructure.Services;
@@ -137,6 +138,78 @@ public sealed class EtiquetasSeleccionTests
         Assert.Empty(await t.Db.UnidadesInventario.ToListAsync());
     }
 
+    [Theory]
+    [InlineData(false,false)]
+    [InlineData(false,true)]
+    [InlineData(true,false)]
+    [InlineData(true,true)]
+    public async Task RegistroExitoso_LimpiaSoloTrasConfirmar_YPuedePrepararOtroLote(bool directa,bool seleccionado)
+    {
+        await using var t=await Datos();await using var v=await Vista.Crear(t);
+        await v.Detectar("PRO-000001");await v.PaginaAsync("Agregar");await v.Copias(1,"5");
+        await v.PaginaAsync(directa?"AbrirImpresionDirecta":"Preparar");
+        var original=Assert.Single(await t.Db.LotesEtiquetas.ToListAsync()).Id;
+        if(seleccionado)await v.Detectar("PRO-000001");
+        else await v.PickerAsync("CambiarTextoAsync",new ChangeEventArgs{Value="misa"});
+        if(directa)await v.ImpresoraAsync("CambiarOcupacion",true);
+        else v.ConfirmarFisicamente();
+        var clave=v.Campo<string>("Clave");
+        var pendiente=new TaskCompletionSource<ServiceResult>();
+        v.Servicio.Confirmacion=()=>pendiente.Task;
+        var registro=directa?v.ImpresoraAsync("RegistrarImpresion"):v.PaginaAsync("ConfirmarImpresion");
+        await v.Html();
+        Assert.False(registro.IsCompleted);Assert.Contains("Total de etiquetas: 5",await v.Html());
+        Assert.Contains("Vista previa ·",await v.Html());Assert.Equal(seleccionado,v.Campo<ProductoDto?>("Seleccionado") is not null);
+        // El servicio real persiste primero; la respuesta todavía no llegó a la página.
+        Assert.True((await v.Servicio.Real.ConfirmarImpresionAsync(original)).IsSuccess);
+        pendiente.SetResult(ServiceResult.Ok());await registro;
+        var html=await v.Html();Assert.Contains("Total de etiquetas: 0",html);
+        Assert.DoesNotContain("Vista previa ·",html);Assert.DoesNotContain("data-b1-root",html);
+        Assert.DoesNotContain("Seleccionado:",html);Assert.DoesNotContain("copias-etiqueta-1",html);
+        Assert.Matches("id=\"producto-etiqueta\"[^>]*value=\"\"",html);
+        Assert.Empty(v.Campo<List<ProductoDto>>("Filas"));Assert.Empty(v.Campo<Dictionary<int,string>>("Copias"));
+        Assert.Null(v.Campo<LoteEtiquetasDto?>("Lote"));Assert.Null(v.Campo<ProductoDto?>("Seleccionado"));
+        Assert.False(v.Campo<bool>("Impreso"));Assert.False(v.Campo<bool>("OcupadoImpresora"));
+        Assert.Equal(0,v.Campo<int>("AperturaImpresora"));Assert.NotEqual(clave,v.Campo<string>("Clave"));
+        Assert.NotNull((await t.Db.LotesEtiquetas.SingleAsync()).ImpresoUtc);
+        await v.Detectar("PRO-000001");await v.PaginaAsync("Agregar");await v.PaginaAsync("Preparar");
+        Assert.Contains("Total de etiquetas: 1",await v.Html());Assert.Equal(2,await t.Db.LotesEtiquetas.CountAsync());
+        Assert.NotEqual(original,v.Campo<LoteEtiquetasDto>("Lote").Id);
+    }
+
+    [Theory]
+    [InlineData(false,"rechazo")]
+    [InlineData(false,"error")]
+    [InlineData(false,"respuesta perdida")]
+    [InlineData(true,"rechazo")]
+    [InlineData(true,"error")]
+    [InlineData(true,"respuesta perdida")]
+    public async Task RegistroFallido_ConservaSeleccionCopiasLoteYConfirmacion(bool directa,string fallo)
+    {
+        await using var t=await Datos();await using var v=await Vista.Crear(t);
+        await v.Detectar("PRO-000001");await v.PaginaAsync("Agregar");await v.Copias(1,"5");
+        await v.PaginaAsync("AbrirImpresionDirecta");await v.Detectar("PRO-000001");
+        if(directa)await v.ImpresoraAsync("CambiarOcupacion",true);
+        else v.ConfirmarFisicamente();
+        var original=v.Campo<LoteEtiquetasDto>("Lote");var clave=v.Campo<string>("Clave");
+        Assert.True((await v.Servicio.Real.ReclamarImpresionB1Async(original.Id,new())).IsSuccess);
+        v.Servicio.Confirmacion=async()=>
+        {
+            if(fallo=="rechazo")return ServiceResult.Failure("Registro rechazado");
+            if(fallo=="respuesta perdida")await v.Servicio.Real.ConfirmarImpresionAsync(original.Id);
+            throw new IOException("Respuesta perdida");
+        };
+        if(directa)await Assert.ThrowsAnyAsync<Exception>(()=>v.ImpresoraAsync("RegistrarImpresion"));
+        else await v.PaginaAsync("ConfirmarImpresion");
+        var html=await v.Html();Assert.Contains("Total de etiquetas: 5",html);Assert.Contains("Vista previa ·",html);
+        Assert.Contains("Seleccionado:",html);Assert.Contains("data-b1-root",html);
+        Assert.Same(original,v.Campo<LoteEtiquetasDto>("Lote"));Assert.Equal(clave,v.Campo<string>("Clave"));
+        Assert.Equal(!directa,v.Campo<bool>("Impreso"));Assert.Equal("5",v.Campo<Dictionary<int,string>>("Copias")[1]);
+        Assert.True((await v.Servicio.Real.PrepararB1Async(original.Id)).Value!.IntentoRegistrado);
+        Assert.False((await v.Servicio.Real.ReclamarImpresionB1Async(original.Id,new())).IsSuccess);
+        Assert.Single(await t.Db.LotesEtiquetas.ToListAsync());
+    }
+
     private static async Task<TestDatabase> Datos()
     {
         var t=await TestDatabase.CreateAsync("PRO-000001");t.Producto.Nombre="Camisa Polo";t.Producto.CodigoBarras="3574660239843";
@@ -151,15 +224,17 @@ public sealed class EtiquetasSeleccionTests
         private readonly Renderizador renderer;
         private HtmlRootComponent raiz;
         public ProductoBuscador Picker=>activador.Picker;
+        public EtiquetasControladas Servicio { get; }
         private Vista(TestDatabase t)
         {
             var productos=new ProductoService(t.Db);
+            Servicio=new(new EtiquetasService(t.Db,new FinanzasTests.Acceso(false),TimeProvider.System));
             // No hay providers externos ni servicio de alta: el flujo usa exclusivamente consultas locales.
             servicios=new ServiceCollection().AddLogging().AddSingleton(t.Db)
                 .AddSingleton<IComponentActivator>(activador).AddSingleton<IJSRuntime,JSInerte>()
                 .AddSingleton<NavigationManager>(new Navegacion()).AddSingleton<IProductoService>(productos)
                 .AddSingleton<IConsultaProductoCodigoBarras>(productos)
-                .AddSingleton<IEtiquetasService>(new EtiquetasService(t.Db,new FinanzasTests.Acceso(false),TimeProvider.System))
+                .AddSingleton<IEtiquetasService>(Servicio)
                 .BuildServiceProvider();
             renderer=new(servicios,servicios.GetRequiredService<ILoggerFactory>());
         }
@@ -173,6 +248,9 @@ public sealed class EtiquetasSeleccionTests
         public Task PaginaAsync(string metodo,params object[] args)=>Invocar(activador.Pagina,metodo,args);
         public Task PickerAsync(string metodo,params object[] args)=>Invocar(Picker,metodo,args);
         public Task ScannerAsync(string metodo,params object[] args)=>Invocar(activador.Scanner,metodo,args);
+        public Task ImpresoraAsync(string metodo,params object[] args)=>Invocar(activador.Impresora,metodo,args);
+        public T Campo<T>(string nombre)=>(T)typeof(EtiquetasPagina).GetField(nombre,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(activador.Pagina)!;
+        public void ConfirmarFisicamente()=>typeof(EtiquetasPagina).GetField("Impreso",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(activador.Pagina,true);
         public async Task Detectar(string codigo){await ScannerAsync("AbrirAsync");await ScannerAsync("FinalizarEscaneo","detected",codigo);}
         public Task Copias(int id,string valor)=>PaginaAsync("CambiarCopias",id,new ChangeEventArgs{Value=valor});
 #pragma warning disable BL0006
@@ -187,12 +265,25 @@ public sealed class EtiquetasSeleccionTests
 #pragma warning restore BL0006
     private sealed class Activador:IComponentActivator
     {
-        public EtiquetasPagina Pagina=null!;public ProductoBuscador Picker=null!;public BarcodeScanner Scanner=null!;
+        public EtiquetasPagina Pagina=null!;public ProductoBuscador Picker=null!;public BarcodeScanner Scanner=null!;public ImpresoraEtiquetasB1 Impresora=null!;
         public IComponent CreateInstance(Type tipo)
         {
             var c=(IComponent)Activator.CreateInstance(tipo)!;
-            if(c is EtiquetasPagina p)Pagina=p;if(c is ProductoBuscador b)Picker=b;if(c is BarcodeScanner s)Scanner=s;return c;
+            if(c is EtiquetasPagina p)Pagina=p;if(c is ProductoBuscador b)Picker=b;if(c is BarcodeScanner s)Scanner=s;if(c is ImpresoraEtiquetasB1 i)Impresora=i;return c;
         }
+    }
+    private sealed class EtiquetasControladas(IEtiquetasService real):IEtiquetasService
+    {
+        public IEtiquetasService Real=>real;
+        public Func<Task<ServiceResult>>? Confirmacion;
+        public Task<ServiceResult> ConfirmarImpresionAsync(Guid id,CancellationToken ct=default)=>Confirmacion?.Invoke()??real.ConfirmarImpresionAsync(id,ct);
+        public Task<ServiceResult<LoteEtiquetasDto>> PrepararAsync(IReadOnlyList<CopiasEtiquetaInput> productos,PerfilEtiquetas perfil,string clave,CancellationToken ct=default)=>real.PrepararAsync(productos,perfil,clave,ct);
+        public Task<ServiceResult<LoteEtiquetasDto>> ObtenerAsync(Guid id,CancellationToken ct=default)=>real.ObtenerAsync(id,ct);
+        public Task<ServiceResult<ArchivoInformeDto>> ExportarAsync(Guid id,string formato,CancellationToken ct=default)=>real.ExportarAsync(id,formato,ct);
+        public Task<ServiceResult<ArchivoInformeDto>> VistaPreviaAsync(Guid id,int productoId,CancellationToken ct=default)=>real.VistaPreviaAsync(id,productoId,ct);
+        public Task<ServiceResult<IReadOnlyList<CopiasEtiquetaInput>>> CopiasPorExistenciasAsync(IReadOnlyList<int> productos,CancellationToken ct=default)=>real.CopiasPorExistenciasAsync(productos,ct);
+        public Task<ServiceResult<LoteB1Dto>> PrepararB1Async(Guid id,decimal x=0,decimal y=0,CancellationToken ct=default)=>real.PrepararB1Async(id,x,y,ct);
+        public Task<ServiceResult> ReclamarImpresionB1Async(Guid id,AjustesB1 ajustes,CancellationToken ct=default)=>real.ReclamarImpresionB1Async(id,ajustes,ct);
     }
     private sealed class JSInerte:IJSRuntime
     {

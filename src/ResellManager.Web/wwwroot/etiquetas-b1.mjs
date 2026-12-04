@@ -61,7 +61,7 @@ export async function montar(root,id,referencia){
   q('[data-progress]').max=manifest?.total??1;q('[data-progress]').value=core.completadas;
   status.dataset.estado=core.estado;
  }
- const core=new ImpresionB1({notificar:refresh,reservar:(lote,options)=>json(`/etiquetas/${lote}/b1/intento`,{method:'POST',headers:{'Content-Type':'application/json','RequestVerificationToken':root.closest('section').querySelector('input[name="__RequestVerificationToken"]').value},body:JSON.stringify(options)})});
+ const core=new ImpresionB1({notificar:refresh,finalizar:async()=>{await referencia.invokeMethodAsync('RegistrarImpresion');cerrar();},reservar:(lote,options)=>json(`/etiquetas/${lote}/b1/intento`,{method:'POST',headers:{'Content-Type':'application/json','RequestVerificationToken':root.closest('section').querySelector('input[name="__RequestVerificationToken"]').value},body:JSON.stringify(options)})});
  function listen(selector,type,fn){q(selector).addEventListener(type,fn,{signal:abort.signal});}
  const unload=e=>{if(core.busy){e.preventDefault();e.returnValue='';}};
  globalThis.addEventListener('beforeunload',unload);

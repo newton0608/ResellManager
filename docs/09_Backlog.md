@@ -1,5 +1,6 @@
 # Backlog
 
+- [x] 03/12/2026: finalización de etiquetas manual/directa con limpieza tras registro exitoso, cierre automático directo y conservación ante fallos; [contrato](modules/etiquetas-b1.md#finalización-y-nuevo-lote).
 - [x] 03/12/2026: reorganización de Etiquetas con diálogo adaptable, preferencias locales y diseño único SVG/PDF/B1 con logo de contorno y código exacto legible; [contrato y límites de verificación](modules/etiquetas-b1.md).
 
 ## Ampliación financiera y de productos

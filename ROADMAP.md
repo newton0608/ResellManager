@@ -1,6 +1,6 @@
 # Roadmap
 
-Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados en rama. [Contrato y límites de verificación](docs/modules/etiquetas-b1.md); aceptación física sigue pendiente.
+Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados en rama. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](docs/modules/etiquetas-b1.md); aceptación física sigue pendiente.
 
 Resumen de planificación desde una V1 productiva. Versión global actual: **`v1.4.1`** (`5e16db0`), con [producción aceptada el 22/10/2026](docs/deployment/produccion-hotfix-productos-20261022.md). Los bloques V2/V3 son planificación; solo las piezas marcadas explícitamente como implementadas, como el scanner V2.1, están entregadas.
 

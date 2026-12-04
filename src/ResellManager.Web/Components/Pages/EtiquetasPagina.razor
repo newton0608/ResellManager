@@ -12,7 +12,7 @@
     @if(Error is not null) { <p role="alert" class="text-ui-danger">@Error</p> }
     <section class="ui-card grid gap-4 p-5">
         <h2 class="text-xl font-semibold">Seleccionar productos</h2>
-        <ProductoBuscador Id="producto-etiqueta" Seleccionado="Seleccionado" Deshabilitado="Ocupado" OnSeleccionado="Seleccionar" />
+        <ProductoBuscador Id="producto-etiqueta" Seleccionado="Seleccionado" Deshabilitado="Ocupado" OnSeleccionado="Seleccionar" @key="VersionSeleccion" />
         <BarcodeScanner Disabled="Ocupado" OnDetected="CodigoEscaneadoAsync" />
         <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Seleccionado is null || YaAgregado(Seleccionado.Id))" @onclick="Agregar">Agregar al lote</button>
         <ul class="m-0 grid list-none gap-3 p-0">
@@ -51,7 +51,7 @@
         </div>
         @if(Lote is not null && !Lote.Desactualizado)
         {
-            <ImpresoraEtiquetasB1 LoteId="Lote.Id" Apertura="AperturaImpresora" OcupadoChanged="b=>OcupadoImpresora=b" @key="Lote.Id" />
+            <ImpresoraEtiquetasB1 LoteId="Lote.Id" Apertura="AperturaImpresora" OcupadoChanged="b=>OcupadoImpresora=b" ImpresionCompletada="FinalizarImpresionDirecta" @key="Lote.Id" />
         }
     </section>
     @if(Lote is not null)
@@ -98,6 +98,7 @@
     private decimal Ancho=50,Alto=30,Margen=2;
     private bool EnProceso,Impreso,OcupadoImpresora;
     private int AperturaImpresora;
+    private int VersionSeleccion;
     private bool Ocupado=>EnProceso || OcupadoImpresora;
     private string? Error;
     private string Clave=Guid.NewGuid().ToString("N");
@@ -188,9 +189,21 @@
     private Task ConfirmarImpresion()=>Ejecutar(async()=>
     {
         if(Lote is null || !Impreso)return;
-        var r=await Etiquetas.ConfirmarImpresionAsync(Lote.Id);Error=r.ErrorMessage;
-        if(r.IsSuccess){Lote=(await Etiquetas.ObtenerAsync(Lote.Id)).Value;Impreso=false;}
+        await RegistrarImpresion();
     });
+    private async Task FinalizarImpresionDirecta()
+    {
+        if(!await RegistrarImpresion())throw new InvalidOperationException(Error??"No se confirmó el registro de impresión.");
+    }
+    private async Task<bool> RegistrarImpresion()
+    {
+        if(Lote is null)return false;
+        var r=await Etiquetas.ConfirmarImpresionAsync(Lote.Id);Error=r.ErrorMessage;
+        if(!r.IsSuccess)return false;
+        Seleccionado=null;Filas.Clear();Copias.Clear();VersionSeleccion++;
+        InvalidarPreparacion();OcupadoImpresora=false;
+        return true;
+    }
     private async Task Ejecutar(Func<Task> accion)
     {
         if(Ocupado)return;EnProceso=true;Error=null;

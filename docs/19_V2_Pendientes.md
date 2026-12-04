@@ -1,6 +1,6 @@
 # V2 — Pendientes y mejoras futuras
 
-Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados en rama. [Contrato y límites de verificación](modules/etiquetas-b1.md); aceptación física sigue pendiente.
+Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados en rama. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](modules/etiquetas-b1.md); aceptación física sigue pendiente.
 
 Este documento reúne planificación posterior al alcance original V1. Algunas piezas se adelantaron y ya existen en la base auditada el 05/10/2026; se distingue su estado para no repetir implementaciones.
 

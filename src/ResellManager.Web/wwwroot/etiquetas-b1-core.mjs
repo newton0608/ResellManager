@@ -14,7 +14,7 @@ export function validarLote(lote){
  return total;
 }
 export class ImpresionB1 {
- constructor({reservar,notificar=()=>{}}){this.reservar=reservar;this.notificar=notificar;this.estado='desconectada';this.busy=false;this.bloqueado=false;this.completadas=0;this.adapter=null;this.disposed=false;}
+ constructor({reservar,finalizar=async()=>{},notificar=()=>{}}){this.reservar=reservar;this.finalizar=finalizar;this.notificar=notificar;this.estado='desconectada';this.busy=false;this.bloqueado=false;this.completadas=0;this.adapter=null;this.disposed=false;}
  publicar(mensaje){this.notificar({estado:this.estado,mensaje,completadas:this.completadas,total:this.lote?.total??0,busy:this.busy,bloqueado:this.bloqueado});}
  revisar(lote,ajustes){if(this.busy)throw Error('Hay una operación en curso.');validarLote(lote);this.lote=lote;this.ajustes={...ajustes};this.bloqueado=!!lote.intentoRegistrado;this.publicar(this.bloqueado?'Este lote ya tiene un intento. Comprueba el resultado físico antes de preparar otro lote.':'Vista previa lista.');}
  async conectar(adapter){
@@ -44,7 +44,9 @@ export class ImpresionB1 {
     this.completadas=Math.max(this.completadas,Math.min(this.lote.total,completadas));this.publicar(mensaje);
    });
    if(this.disposed||this.estado==='incierto')throw Error('Se perdió la confirmación de la impresora.');
-   this.estado='completado';this.completadas=this.lote.total;this.publicar('La impresora confirmó el trabajo. Comprueba las etiquetas y registra la confirmación física.');
+   this.estado='registrando';this.completadas=this.lote.total;this.publicar('La impresora confirmó el trabajo. Registrando impresión…');
+   await this.finalizar();
+   this.estado='completado';this.publicar('Impresión registrada.');
   }catch(e){this.estado=this.bloqueado?'incierto':(this.adapter?.isConnected()?'conectada':'desconectada');this.publicar(e.message+(this.bloqueado?' Resultado incierto; no se reenviará automáticamente.':''));}
   finally{this.busy=false;this.publicar();}
  }

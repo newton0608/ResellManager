@@ -26,6 +26,37 @@ test('Doble clic produce una reserva y un envío; no se reimprime un lote comple
  await Promise.all([c.imprimir(),c.imprimir()]);await c.imprimir();
  assert.equal(claims,1);assert.equal(a.envios,1);assert.equal(c.estado,'completado');assert.equal(c.completadas,5);
 });
+test('Finaliza una sola vez tras el envío completo y espera el registro antes de completar',async()=>{
+ let resolver,registros=0;const a=new Simulada();
+ const c=new ImpresionB1({reservar:async()=>{},finalizar:async()=>{registros++;assert.equal(a.envios,1);assert.equal(c.completadas,5);await new Promise(r=>resolver=r);}});
+ c.revisar(lote(),{densidad:3,x:0,y:0});await c.conectar(a);
+ const envio=c.imprimir();await new Promise(r=>setImmediate(r));assert.equal(typeof resolver,'function');
+ assert.equal(c.estado,'registrando');assert.equal(c.busy,true);assert.equal(c.bloqueado,true);
+ await c.imprimir();assert.equal(registros,1);assert.equal(a.envios,1);
+ resolver();await envio;assert.equal(c.estado,'completado');assert.equal(c.busy,false);
+ await c.imprimir();assert.equal(registros,1);
+});
+test('Registro fallido o respuesta perdida conserva lote y bloqueo sin repetir impresión',async()=>{
+ for(const mensaje of ['Registro rechazado','Respuesta de registro perdida']){
+  let registros=0;const a=new Simulada();const c=new ImpresionB1({reservar:async()=>{},finalizar:async()=>{registros++;throw Error(mensaje);}});
+  const original=lote();c.revisar(original,{densidad:4,x:0.5,y:0});await c.conectar(a);await c.imprimir();
+  assert.equal(c.estado,'incierto');assert.equal(c.lote,original);assert.equal(c.bloqueado,true);assert.equal(c.completadas,5);
+  const b=new Simulada();await c.conectar(b);await c.imprimir();assert.equal(a.envios,1);assert.equal(b.envios,0);assert.equal(registros,1);
+ }
+});
+test('Error, desconexión y envío parcial nunca registran finalización ni descartan el lote',async()=>{
+ for(const modo of ['error','desconexion','parcial']){
+  let registros=0;const a=new Simulada();a.print=async(images,l,ajustes,report)=>{
+   a.envios++;if(modo==='parcial')report(2,'Primera imagen');
+   if(modo==='desconexion'){a.connected=false;a.onDisconnect();return;}
+   throw Error('Envío interrumpido');
+  };
+  const c=new ImpresionB1({reservar:async()=>{},finalizar:async()=>registros++});const original=lote();
+  c.revisar(original,{densidad:3,x:0,y:0});await c.conectar(a);await c.imprimir();await c.imprimir();
+  assert.equal(c.estado,'incierto');assert.equal(registros,0);assert.equal(c.lote,original);assert.equal(c.bloqueado,true);assert.equal(a.envios,1);
+  assert.equal(c.completadas,modo==='parcial'?2:0);
+ }
+});
 test('Resultado incierto bloquea reenvío tras timeout, reconexión y cambio de transporte',async()=>{
  const a=new Simulada();a.print=async()=>{a.envios++;a.connected=false;a.onDisconnect();throw Error('Timeout después del envío');};
  const c=await lista(a);await c.imprimir();assert.equal(c.estado,'incierto');

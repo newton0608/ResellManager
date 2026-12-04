@@ -58,6 +58,16 @@ async function preparar(page,existencias=false){
  assert.deepEqual(await page.locator('[data-preview] img').first().evaluate(i=>[i.naturalWidth,i.naturalHeight]),[384,240]);
  return (await page.locator('a[href^="/productos/etiquetas?lote="]').getAttribute('href')).split('lote=')[1];
 }
+async function pantallaLimpia(page){
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.locator('[data-b1-root]')).toHaveCount(0);
+ await expect(page.locator('a[href^="/productos/etiquetas?lote="]')).toHaveCount(0);
+ await expect(page.locator('input[id^="copias-etiqueta-"]')).toHaveCount(0);
+ await expect(page.locator('#producto-etiqueta')).toHaveValue('');
+ await expect(page.getByText('Total de etiquetas: 0',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Impresión directa',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Preparar y revisar etiquetas',exact:true})).toBeDisabled();
+}
 try{
  app=spawn('dotnet',[resolve(root,'src/ResellManager.Web/bin/Debug/net10.0/ResellManager.Web.dll')],{cwd:resolve(root,'src/ResellManager.Web'),env:{...process.env,ASPNETCORE_ENVIRONMENT:'Development',ASPNETCORE_URLS:base,
   ConnectionStrings__ResellManager:`Data Source=${db}`,DataProtection__KeysPath:resolve(artifacts,'keys'),AlmacenamientoImagenesProducto__DirectorioBase:resolve(artifacts,'imagenes'),AlmacenamientoComprobantes__DirectorioBase:resolve(artifacts,'comprobantes'),UsuarioInicial__Correo:'etiquetas-b1@example.test',UsuarioInicial__Contrasena:'QaOnly!EtiquetasB1',ProductoLookup__OpenFactsHabilitado:'false',ProductoLookup__UpcitemdbHabilitado:'false'}});
@@ -84,21 +94,37 @@ try{
  passed('Diálogo: cierre y Escape conservan selección, cantidades, conexión, revisión y ajustes; foco devuelto al botón');
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.ok(await page.locator('dialog[open]').evaluate(d=>d.scrollWidth<=d.clientWidth&&d.getBoundingClientRect().width<=innerWidth&&d.getBoundingClientRect().height<=innerHeight));await page.screenshot({path:resolve(artifacts,'vista-'+width+'.png'),fullPage:true});}
- await page.locator('[data-print]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','completado');
- assert.deepEqual(await page.evaluate(()=>window.__prints.map(x=>x.copies)),[2,3]);assert.equal(await page.evaluate(()=>window.__prints[0].density),4);await expect(page.locator('[data-print]')).toBeDisabled();
- passed('Bluetooth simulado: gesto local, preview exacto, densidad, copias y doble envío bloqueado');
  const token=await page.locator('section:has([data-b1-root]) input[name="__RequestVerificationToken"]').inputValue();
+ const preferencias=await page.evaluate(()=>localStorage.getItem('resellmanager.etiquetas.b1.v1'));
+ await page.locator('[data-print]').click();await pantallaLimpia(page);
+ assert.deepEqual(await page.evaluate(()=>window.__prints.map(x=>x.copies)),[2,3]);assert.equal(await page.evaluate(()=>window.__prints[0].density),4);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('resellmanager.etiquetas.b1.v1')),preferencias);
+ passed('Bluetooth simulado: registro exitoso cierra diálogo y limpia lote, selección, copias y vista previa; conserva preferencias');
  assert.equal((await ctx.request.post(base+`/etiquetas/${id}/b1/intento`,{data:{densidad:3,x:0,y:0}})).status(),400);
  assert.equal((await ctx.request.post(base+`/etiquetas/${id}/b1/intento`,{headers:{RequestVerificationToken:token},data:{densidad:3,x:0,y:0}})).status(),409);
- await page.goto(base+'/productos/etiquetas?lote='+id);await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
+ await page.goto(base+'/productos/etiquetas?lote='+id);await expect(page.getByText(/Impresión confirmada/)).toBeVisible();await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
  await expect(page.locator('[data-density]')).toHaveValue('4');await expect(page.locator('[data-confirm]')).not.toBeChecked();
  await expect(page.locator('[data-status]')).toContainText('ya tiene un intento');await expect(page.locator('[data-print]')).toBeDisabled();
  passed('Preferencias del dispositivo restauradas tras recarga; confirmación de revisión no persiste');
  passed('Servidor: anti-CSRF, intento persistente tras recarga y exclusión de otros envíos');
  await preparar(page);await page.evaluate(()=>{window.__prints=[];window.__fail=true;});await page.locator('[data-bt]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','conectada');await page.locator('[data-confirm]').check();await page.locator('[data-print]').click();await expect(page.locator('[data-status]')).toHaveAttribute('data-estado','incierto');await expect(page.locator('[data-print]')).toBeDisabled();assert.equal(await page.evaluate(()=>window.__prints.length),2);
+ await expect(page.getByRole('dialog')).toBeVisible();await expect(page.locator('[data-preview] img')).toHaveCount(2);
+ await page.locator('[data-dismiss]').click();await expect(page.getByText('Total de etiquetas: 5',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Copias de Camisa sintética',{exact:true})).toHaveValue('2');
+ await expect(page.getByLabel('Copias de Fragancia sintética',{exact:true})).toHaveValue('3');
+ await page.getByRole('button',{name:'Impresión directa',exact:true}).click();await expect(page.locator('[data-print]')).toBeDisabled();
  passed('Desconexión simulada a mitad de lote: resultado incierto, sin reintento');
- const desktop=await context('usb');await preparar(desktop.page);await desktop.page.locator('[data-usb]').click();await expect(desktop.page.locator('[data-status]')).toHaveAttribute('data-estado','conectada');await desktop.page.locator('[data-confirm]').check();await desktop.page.locator('[data-print]').click();await expect(desktop.page.locator('[data-status]')).toHaveAttribute('data-estado','completado');assert.equal(await desktop.page.evaluate(()=>window.__usbTotal),5);assert.deepEqual(await desktop.page.evaluate(()=>window.__prints.map(x=>x.copies)),[2,3]);
+ const desktop=await context('usb');await desktop.page.setViewportSize({width:1440,height:1000});await preparar(desktop.page);await desktop.page.locator('[data-usb]').click();await expect(desktop.page.locator('[data-status]')).toHaveAttribute('data-estado','conectada');await desktop.page.locator('[data-confirm]').check();await desktop.page.locator('[data-print]').click();await pantallaLimpia(desktop.page);assert.equal(await desktop.page.evaluate(()=>window.__usbTotal),5);assert.deepEqual(await desktop.page.evaluate(()=>window.__prints.map(x=>x.copies)),[2,3]);
  passed('USB simulado: selector local, B1 384 puntos y cantidades por producto');
+ for(const width of [390,1440]){
+  await desktop.page.setViewportSize({width,height:1000});const manual=await preparar(desktop.page);
+  await desktop.page.locator('[data-dismiss]').click();
+  await desktop.page.getByRole('checkbox',{name:'Confirmo que las etiquetas se imprimieron físicamente',exact:true}).check();
+  await desktop.page.getByRole('button',{name:'Registrar impresión realizada',exact:true}).click();await pantallaLimpia(desktop.page);
+  assert.equal(await desktop.page.evaluate(()=>window.__prints.length),2);
+  await desktop.page.goto(base+'/productos/etiquetas?lote='+manual);await expect(desktop.page.getByText(/Impresión confirmada/)).toBeVisible();
+ }
+ passed('Registro manual en móvil/escritorio: limpia solo tras éxito, conserva historial y no envía a la impresora');
  const ios=await context('none');await preparar(ios.page);await expect(ios.page.locator('[data-compat]')).toContainText('Bluefy');await expect(ios.page.locator('[data-bt]')).toBeDisabled();await expect(ios.page.locator('[data-usb]')).toBeDisabled();
  passed('Safari iOS simulado: instrucciones Bluefy y conexión no compatible deshabilitada');
  // Cargar los bundles reales tampoco debe abrir selectores ni usar hardware.

@@ -4,6 +4,7 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
+- Etiquetas: el registro manual exitoso limpia selección, copias, lote y vista previa. La impresión directa completa registra el resultado y solo tras éxito cierra el diálogo y limpia la pantalla; conserva estado y protección contra duplicados ante errores o envíos parciales, y mantiene preferencias locales. [Contrato](docs/modules/etiquetas-b1.md#finalización-y-nuevo-lote).
 - Etiquetas: búsqueda, selección y cantidades como flujo principal; impresión directa en diálogo adaptable con estado, vista previa, total y ajustes técnicos plegables. Conserva selección/conexión al cerrar y preferencias locales por dispositivo. Diseño único SVG/PDF/B1 con nombre/atributos a la izquierda, precio destacado, logo Virtuosa de contorno negro, división y código interno exacto legible debajo de las barras; mantiene 384 puntos imprimibles, Excel y protección contra duplicados. [Contrato y validación](docs/modules/etiquetas-b1.md).
 
 - Docker: incluye el script de sincronización de etiquetas en la etapa Node antes de generar CSS, evitando `MODULE_NOT_FOUND`.

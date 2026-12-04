@@ -8,6 +8,7 @@
     [Parameter,EditorRequired] public Guid LoteId { get; set; }
     [Parameter] public int Apertura { get; set; }
     [Parameter] public EventCallback<bool> OcupadoChanged { get; set; }
+    [Parameter] public EventCallback ImpresionCompletada { get; set; }
     private ElementReference Raiz;
     private IJSObjectReference? Modulo;
     private DotNetObjectReference<ImpresoraEtiquetasB1>? Referencia;
@@ -28,6 +29,7 @@
         }
     }
     [JSInvokable] public Task CambiarOcupacion(bool ocupado)=>OcupadoChanged.InvokeAsync(ocupado);
+    [JSInvokable] public Task RegistrarImpresion()=>ImpresionCompletada.InvokeAsync();
     public async ValueTask DisposeAsync()
     {
         if(Modulo is null)return;
