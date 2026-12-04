@@ -1,5 +1,8 @@
 # Productos y categorías
 
+**Ampliación implementada en rama, sin despliegue:** [Movimientos, CF y operaciones de productos](operaciones-financieras-y-productos.md) describe los contratos nuevos y los límites de validación.
+
+
 **Estado: implementado.** Producto describe el artículo; `UnidadInventario`
 representa cada unidad física. Producto no almacena el costo de adquisición.
 Categoría es un maestro configurable, no un enum.
@@ -8,7 +11,7 @@ Categoría es un maestro configurable, no un enum.
 
 - [Precio sugerido frente a precio/costo transaccional](../architecture/domain-rules.md#producto-precios-y-utilidad).
 - [Códigos](../15_CodigosYCanalesVenta.md): PRO- automático en backend, código de
-  barras externo opcional y manual, también capturable con cámara.
+  barras externo opcional y manual, también capturable con cámara. Desde la actualización del 29/11/2026 en rama se usa `PRO-000001` ampliable, con migración y alias de códigos anteriores.
 - [Medidas y presentación](../23_MedidasYPresentacionProducto.md): ml o gramos
   opcionales, nunca ambos informados; presentación comercial independiente.
 - [Galería e imagen principal](../24_ImagenPrincipalProducto.md): referencias privadas
@@ -39,6 +42,10 @@ Categoría es un maestro configurable, no un enum.
   historial: siempre se prevé **Desactivar / Reactivar**. La
   [decisión 025](../11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial)
   todavía no está implementada. Quitar la imagen no equivale a borrar Producto.
+
+## Ampliación implementada en rama de trabajo
+
+- [Productos, Catálogo, Etiquetas y Costos](requisitos-productos-catalogo-etiquetas-costos.md): variantes vinculadas, asignación rápida de precios desde móvil, filtros avanzados, etiquetas por producto con código interno escaneable y costos desconocidos. El ajuste incremental del 30/11/2026 añade scanner local reutilizado y copias individuales editables, con total visible y una columna Copias numérica entera en Excel (una fila por producto); el PDF/vista previa usa 50 × 30 mm con validación física del perfil. No se ha desplegado esta actualización. La especificación conserva los requisitos; el contrato de implementación se enlaza arriba.
 
 ## Dónde trabajar y validar
 

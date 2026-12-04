@@ -24,7 +24,7 @@ internal sealed class TestDatabase : IAsyncDisposable
     public Proveedor Proveedor { get; private set; } = null!;
     public Cliente Cliente { get; private set; } = null!;
 
-    public static async Task<TestDatabase> CreateAsync()
+    public static async Task<TestDatabase> CreateAsync(string? codigoProductoInicial=null)
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -35,7 +35,7 @@ internal sealed class TestDatabase : IAsyncDisposable
         await db.Database.EnsureCreatedAsync();
 
         var result = new TestDatabase(connection, db);
-        await result.SeedAsync();
+        await result.SeedAsync(codigoProductoInicial);
         return result;
     }
 
@@ -161,14 +161,14 @@ internal sealed class TestDatabase : IAsyncDisposable
         await connection.DisposeAsync();
     }
 
-    private async Task SeedAsync()
+    private async Task SeedAsync(string? codigoProductoInicial)
     {
         Categoria = new Categoria { Nombre = "General" };
         Proveedor = new Proveedor { Nombre = "Proveedor" };
         Cliente = new Cliente { Nombres = "Cliente", Telefono = "555-0100" };
         Producto = new Producto
         {
-            CodigoInterno = "PROD-1",
+            CodigoInterno = codigoProductoInicial ?? "PROD-1",
             Nombre = "Producto",
             PrecioSugerido = 120m,
             Categoria = Categoria,

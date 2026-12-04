@@ -4,7 +4,7 @@ using ResellManager.Application.DTOs;
 namespace ResellManager.Application.Interfaces;
 
 /// <summary>
-/// Lectura comercial de productos con inventario físico libre para venta general.
+/// Listados comercialmente disponibles y fichas/imágenes públicas con inventario recibido.
 /// </summary>
 public interface ICatalogoPublicoService
 {
@@ -36,6 +36,9 @@ public interface ICatalogoPublicoService
     // El consumidor recibe el contenido; la ruta de almacenamiento permanece privada.
     Task<ServiceResult<ImagenProductoLectura>> AbrirImagenPrincipalAsync(
         int productoId, CancellationToken ct = default);
+
+    Task<ServiceResult<ImagenProductoLectura>> AbrirMiniaturaAsync(int productoId, CancellationToken ct = default)
+        => AbrirImagenPrincipalAsync(productoId, ct);
 
     Task<ServiceResult<ImagenProductoLectura>> AbrirImagenAsync(
         int productoId, string imagenId, CancellationToken ct = default);

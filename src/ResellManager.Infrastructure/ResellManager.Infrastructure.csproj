@@ -16,4 +16,9 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.151.1" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/Etiquetas/*" />
+    <EmbeddedResource Include="../ResellManager.Web/wwwroot/branding/virtuosa/icon-outline.svg" LogicalName="ResellManager.Infrastructure.Resources.Etiquetas.Virtuosa.svg" />
+    <None Update="Resources/Etiquetas/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS css
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev
-COPY scripts/tailwind-resolver.mjs scripts/sync-scanner-vendor.mjs ./scripts/
+COPY scripts/tailwind-resolver.mjs scripts/sync-scanner-vendor.mjs scripts/sync-etiquetas-vendor.mjs ./scripts/
 COPY src/ResellManager.Web/ ./src/ResellManager.Web/
 RUN npm run css:build
 

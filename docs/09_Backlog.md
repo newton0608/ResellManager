@@ -1,5 +1,27 @@
 # Backlog
 
+- [x] 03/12/2026: finalización de etiquetas manual/directa con limpieza tras registro exitoso, cierre automático directo y conservación ante fallos; [contrato](modules/etiquetas-b1.md#finalización-y-nuevo-lote).
+- [x] 03/12/2026: reorganización de Etiquetas con diálogo adaptable, preferencias locales y diseño único SVG/PDF/B1 con logo de contorno y código exacto legible; [contrato y límites de verificación](modules/etiquetas-b1.md).
+
+## Ampliación financiera y de productos
+
+- [x] 02/12/2026: integración directa B1 Bluetooth/Bluefy y USB, preview 384 puntos, cantidades manuales/existencias, ajustes y bloqueo persistente por lote, con simulación automatizada. [Contrato](modules/etiquetas-b1.md).
+- [ ] Aceptación física autorizada de la integración B1 por Bluetooth/Bluefy y USB, alineación y lectura; el driver Bluetooth aislado ya fue validado por el usuario.
+
+- [x] Implementación en rama de apertura única, ajustes/reversiones, CF, pagos mixtos y anulaciones con efectos auditados.
+- [x] 02/12/2026: UX de apertura con buscador compartido por nombre/teléfono, identidad real sin recaptura, modo cliente nuevo y limpieza de captura conservando el borrador; controles, CSV y paginación adaptables. [Validación y QA responsive pendiente por límites del entorno](auditorias/movimientos-ajustes-cf-productos-20261123.md#ux-de-apertura-de-cartera--02122026-guatemala).
+- [x] 02/12/2026: retirada la autorización administrativa temporal de apertura, ajustes/reversiones, anulación CF y sus exportaciones; acceso con cualquier cuenta Identity autenticada, preservando auditoría y validaciones. Costos conserva su autorización.
+- [x] XLSX/PDF financieros, precios móviles, filtros, variantes, fichas agotadas y etiquetas por Producto.
+- [x] 02/12/2026: correcciones de aceptación implementadas: diálogo inmediato de reversión y selector público compacto con miniaturas propias/atributos diferenciadores. [Contrato](modules/operaciones-financieras-y-productos.md).
+- [ ] Ejecutar pruebas .NET/HTTP y QA 320/390/1440 de estas dos correcciones fuera del aislamiento; completar revisión con el responsable de API pública/enlaces agotados REG-AC-02. [Bloqueos y evidencia](auditorias/movimientos-ajustes-cf-productos-20261123.md#correcciones-de-aceptación-de-reversión-y-variantes--02122026).
+- [x] Costos desconocidos, migración acotada con respaldo y notas/informes originales y revisados.
+- [x] Códigos cortos por Producto, migración/alias verificables, Excel NIIMBOT sin Copias y PDF/vista previa 50 × 30 mm (29/11/2026, solo rama).
+- [x] Mejora incremental: copias individuales editables, total automático, Copias numérica en Excel sin duplicar filas y scanner existente en Etiquetas (30/11/2026); la implementación del 29/11 citada arriba es histórica.
+- [ ] Validación física de etiquetas NIIMBOT/iPhone y lectura; despliegue autorizado de la migración de códigos con respaldo y aplicación operativa de costos históricos con alcance revisado.
+
+[Contrato de implementación y validación](modules/operaciones-financieras-y-productos.md). Las casillas de implementación no acreditan despliegue.
+
+
 V1 está en producción. Este backlog conserva entregas de fases y distingue ampliaciones posteriores; sus pendientes V2 no se consideran resueltos por el despliegue. El estado operativo vigente se mantiene en el [runbook V1](deployment/deployment.md) y las versiones en el [changelog](../CHANGELOG.md).
 
 ## V1.4 — Mejoras de catálogo (publicadas en v1.4.0; QA físico específico pendiente)
@@ -64,7 +86,9 @@ Contrato: [V1.4 de Virtuosa Store](modules/catalogo-v1-4.md). Rama
 - [x] Ajustar visualmente login y error sin modificar su arquitectura de autenticación.
 - [x] Implementar las pantallas y operaciones V1 de cada módulo (Fases 5.3 a 5.9).
 
-## Endurecimiento de concurrencia — V2, no implementado
+## Endurecimiento de concurrencia — avance en rama y alcance V2
+
+La ampliación financiera incorpora revalidación bajo transacciones SQLite, comandos persistentes y tokens EF de estado/reserva/cierre de apertura. Las garantías por cliente/unidad para escalado y la matriz simultánea general V2 siguientes no se consideran completadas por esta protección local.
 
 ### Saldo global por cliente
 
@@ -106,7 +130,8 @@ Contrato: [V1.4 de Virtuosa Store](modules/catalogo-v1-4.md). Rama
 - [x] V2.1: integración del scanner en `develop` (`0c7cead`, 17/10/2026), conservando catálogo V1.4 y API temporal.
 - [x] V2.1: resolver el bloqueo de compilación del entorno auditado y cerrar regresión integrada, combinación scanner/galería y CSS generado según el [cierre técnico](auditorias/scanner-v2-1-cierre-tecnico-20261017.md), integrado en `develop` y `main` tras la aceptación física.
 - [x] V2.1: validación física de la rama corregida confirmada por el usuario en iPhone 14 Plus con Brave (17/10/2026); aceptación registrada en el [cierre técnico](auditorias/scanner-v2-1-cierre-tecnico-20261017.md). Versiones exactas y desglose de casos no comunicados; no certifica Safari.
-- [ ] Diseñar devoluciones y cambios para unidades entregadas.
+- [x] Ampliación en rama: anulación completa CF con devolución efectiva y recepción de unidades vendidas/entregadas.
+- [ ] Diseñar cambios, devoluciones parciales y devoluciones de otras ventas para unidades entregadas.
 
 ---
 
@@ -199,13 +224,13 @@ Contrato: [V1.4 de Virtuosa Store](modules/catalogo-v1-4.md). Rama
 - [x] Proteger registro y cancelación contra doble submit en UI.
 - [x] Mantener las ventas canceladas en modo de consulta.
 - [ ] V2: endurecer concurrencia de saldo por cliente e inventario físico sin bloqueo global.
-- [x] Auditar todos los códigos internos: Pedido y Venta normales automáticos; Producto también automático en backend como `PRO-<GUID>` tras validación manual V1, conservando códigos históricos; Compra, comprobante y unidades ya automáticos. Ver `15_CodigosYCanalesVenta.md`.
+- [x] Auditar todos los códigos internos: Pedido y Venta normales automáticos; Producto también automático en backend como `PRO-<GUID>` tras validación manual V1 (histórico; sustituido en rama el 29/11/2026 por códigos cortos con alias y mapeo); Compra, comprobante y unidades ya automáticos. Ver `15_CodigosYCanalesVenta.md`.
 - [x] Restringir Nuevo pedido manual a Importación, Catálogo y Apartado en selector y contrato del servicio. VentaDirecta permanece reservada a su flujo específico.
 - [x] Diseñar e implementar `CanalVenta` como concepto separado de `TipoPedido`, persistido en `Pedido`.
 - [x] Asignar `CanalVenta.Presencial` automáticamente al pedido de Venta Directa, sin selector adicional.
 - [x] Migrar pedidos históricos a `CanalVenta.Otro` sin inferir su origen.
 - [x] Excluir ventas libres: toda venta nace obligatoriamente de un pedido.
-- [ ] V2: evaluar una orquestación transaccional atómica para crear `Pedido` y registrar `Venta` si el escenario multiusuario lo requiere.
+- [x] Ampliación en rama: `IVentaDirectaService` crea pedido, venta, unidades y cobros CF en una transacción con clave idempotente persistente.
 
 - [x] Registrar apartado mediante `Pedido` de tipo `Apartado`, detalles y reserva de unidades físicas. Satisfecho por Pedido + Reserva, sin entidad ni módulo adicional.
 
@@ -231,7 +256,7 @@ Contrato: [V1.4 de Virtuosa Store](modules/catalogo-v1-4.md). Rama
 ## Fase 5.9: Dashboard
 
 - [x] Reemplazar el placeholder de `/` por un Dashboard privado con información real.
-- [x] Mostrar total adeudado como ventas `Registrada` menos pagos, sin ocultar saldos negativos inconsistentes.
+- [x] Mostrar total adeudado como ventas de clientes identificados menos pagos, más movimientos firmados, sin ocultar saldos negativos inconsistentes.
 - [x] Mostrar valor y cantidad de inventario usando exclusivamente unidades `Disponible` y su costo real.
 - [x] Definir pedidos activos como `Pendiente + Confirmado`, excluyendo `Cancelado` y `Completado`.
 - [x] Mostrar Pendiente de entregar como conteo real de unidades `Vendida`, sin contar `Entregada`, en lugar de la tarjeta de pedidos activos.
