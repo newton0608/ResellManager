@@ -4,7 +4,7 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
-Sin cambios pendientes de release.
+- Hotfix de etiquetas: nombres largos en el diseño compartido de vista previa, PDF y B1 con hasta dos líneas, reducción de 8 a 6 pt y puntos suspensivos como último recurso. Reserva espacio para los demás elementos y conserva sus validaciones; mantiene íntegros atributos, datos, Excel y snapshots. Implementado localmente, sin despliegue. [Contrato y validación](docs/modules/etiquetas-b1.md#diseño-y-geometría).
 
 ## v1.5.0 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)
 
