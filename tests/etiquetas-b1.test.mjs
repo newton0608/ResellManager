@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 import {ImpresionB1,compatibilidad,validarLote} from '../src/ResellManager.Web/wwwroot/etiquetas-b1-core.mjs';
 import {BluetoothB1,UsbB1} from '../src/ResellManager.Web/wwwroot/etiquetas-b1-adapters.mjs';
 const require=createRequire(import.meta.url);const sdk=require('@mmote/niimbluelib');
@@ -12,6 +14,72 @@ class Simulada{
  async prepare(l){return l.filas.map(f=>f.pngBase64);}async print(images,l,a,report){this.envios++;report(l.total,'Confirmado');}
 }
 async function lista(adapter=new Simulada(),reservar=async()=>{}){const c=new ImpresionB1({reservar});c.revisar(lote(),{densidad:3,x:0,y:0});await c.conectar(adapter);return c;}
+
+// Mismo módulo DOM, controladores sustituidos: no se cargan bundles ni se abre hardware.
+async function dialogo(){
+ const elements=new Map();let requests=0,respond,reject;const ocupaciones=[],adapters=[];
+ class ControladorSimulado extends Simulada{constructor(){super();adapters.push(this);}}
+ function element(selector){
+  if(!elements.has(selector))elements.set(selector,{value:'0',valueAsNumber:0,checked:false,disabled:false,dataset:{},children:[],listeners:{},
+   addEventListener(type,fn){this.listeners[type]=fn;},removeAttribute(name){delete this[name];},
+   replaceChildren(...nodes){this.children=nodes;},append(...nodes){this.children.push(...nodes);},
+   async fire(type='click'){return this.listeners[type]?.({preventDefault(){}});},
+   click(){return this.fire();},showModal(){this.open=true;},close(){this.open=false;this.listeners.close?.();}});
+  return elements.get(selector);
+ }
+ const root={querySelector:element,querySelectorAll:()=>['[data-density]','[data-x]','[data-y]','[data-confirm]','[data-review]'].map(element),
+  closest:()=>({querySelector:()=>({value:'token'})})};
+ const context={ImpresionB1,compatibilidad:()=>({bluetooth:true,usb:true,secure:true}),BluetoothB1:ControladorSimulado,UsbB1:ControladorSimulado,
+  WeakMap,AbortController,localStorage:{getItem:()=>null,setItem(){}},document:{body:{style:{}},createElement:()=>element(Symbol())},
+  addEventListener(){},removeEventListener(){},fetch:(_url,{signal})=>{
+   requests++;return new Promise((ok,fail)=>{respond=data=>ok({ok:true,headers:{get:()=> 'application/json'},json:async()=>data});reject=fail;
+    signal.addEventListener('abort',()=>fail(Object.assign(Error('Cancelada'),{name:'AbortError'})),{once:true});});
+  }};
+ const source=readFileSync(new URL('../src/ResellManager.Web/wwwroot/etiquetas-b1.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;\r?\n/gm,'').replace(/const librerias=.*;/,'const librerias=Promise.resolve([{},{}]);').replaceAll('export ','');
+ vm.runInNewContext(source,context);
+ await context.montar(root,'sintetico',{invokeMethodAsync:async(name,busy)=>{if(name==='CambiarOcupacion')ocupaciones.push(busy);}});
+ await element('[data-bt]').fire();
+ return {q:element,root,context,ocupaciones,adapters,respond:data=>respond(data),fail:error=>reject(error),get requests(){return requests;}};
+}
+
+test('Diálogo: revisión fallida termina progreso, conserva conexión y permite reintento sin habilitar impresión',async()=>{
+ const f=await dialogo();const q=f.q;
+ let pending=q('[data-review]').fire();assert.equal(q('[data-review]').disabled,true);assert.equal(q('[data-progress]').hidden,false);
+ await q('[data-review]').fire();assert.equal(f.requests,1);
+ f.respond(lote());await pending;assert.match(q('[data-total]').textContent,/5 etiquetas/);assert.equal(q('[data-progress]').hidden,true);
+ q('[data-confirm]').checked=true;await q('[data-confirm]').fire('change');assert.equal(q('[data-print]').disabled,false);
+ for(const error of [Error('El contenido no cabe'),Object.assign(Error('Cancelada'),{name:'AbortError'})]){
+  pending=q('[data-review]').fire();assert.equal(q('[data-print]').disabled,true);assert.equal(q('[data-confirm]').checked,false);
+  f.fail(error);await pending;
+  assert.doesNotMatch(q('[data-total]').textContent,/Revisando/);assert.equal(q('[data-progress]').hidden,true);
+  assert.equal(q('[data-review]').disabled,false);assert.equal(q('[data-dismiss]').disabled,false);
+  assert.match(q('[data-connection]').textContent,/conectada por Bluetooth/);assert.equal(q('[data-print]').disabled,true);
+  assert.equal(q('[data-preview]').children.length,0);assert.equal(f.ocupaciones.at(-1),false);
+  const requests=f.requests;await q('[data-print]').fire(); // El controlador tampoco usa el lote anterior.
+  assert.match(q('[data-status]').textContent,/revisa las etiquetas/);assert.equal(f.requests,requests);assert.equal(f.adapters[0].envios,0);
+ }
+ pending=q('[data-review]').fire();f.respond(lote());await pending;
+ assert.match(q('[data-status]').textContent,/Vista previa lista/);assert.equal(q('[data-preview]').children.length,2);
+ assert.equal(q('[data-print]').disabled,true);q('[data-confirm]').checked=true;await q('[data-confirm]').fire('change');
+ assert.equal(q('[data-print]').disabled,false);assert.deepEqual(f.ocupaciones,[true,false,true,false,true,false,true,false,true,false]);
+ await f.context.desmontar(f.root);
+});
+
+test('Diálogo: respuesta inválida y desmontaje durante revisión no dejan autorización ni progreso activo',async()=>{
+ const f=await dialogo();let pending=f.q('[data-review]').fire();f.respond({...lote(),total:99});await pending;
+ assert.match(f.q('[data-total]').textContent,/fallida/);assert.match(f.q('[data-status]').textContent,/total/);
+ assert.equal(f.q('[data-print]').disabled,true);assert.equal(f.q('[data-progress]').hidden,true);
+ pending=f.q('[data-review]').fire();await f.context.desmontar(f.root);await pending;
+ assert.match(f.q('[data-total]').textContent,/cancelada/);assert.equal(f.q('[data-progress]').hidden,true);
+ assert.equal(f.ocupaciones.at(-1),false);
+});
+
+test('Invalidar revisión conserva el bloqueo local contra duplicados al revisar de nuevo',async()=>{
+ const a=new Simulada();const c=await lista(a);await c.imprimir();assert.equal(a.envios,1);
+ c.invalidarRevision();assert.equal(c.lote,null);assert.equal(c.bloqueado,true);
+ c.revisar(lote(),{densidad:3,x:0,y:0});await c.imprimir();assert.equal(a.envios,1);assert.equal(c.bloqueado,true);
+});
 test('Detecta APIs y Bluefy por capacidades, sin asumir que iOS/Safari soporta Bluetooth',()=>{
  assert.deepEqual(compatibilidad({userAgent:'iPhone'},true),{bluetooth:false,usb:false,ios:true,secure:true});
  assert.equal(compatibilidad({userAgent:'iPhone',bluetooth:{requestDevice(){}}},true).bluetooth,true);

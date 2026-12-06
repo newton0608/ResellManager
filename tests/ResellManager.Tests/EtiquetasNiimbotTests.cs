@@ -162,15 +162,15 @@ public sealed class EtiquetasNiimbotTests
     }
 
     [Fact]
-    public async Task ContenidoQueNoCabe_BloqueaPdfCompleto_ExcelMantieneDatos_YAtributosVaciosNoSeMuestran()
+    public async Task AtributosExcesivos_SeAdaptanEnPdf_ExcelMantieneDatos()
     {
         await using var t=await TestDatabase.CreateAsync("PRO-000001");
         t.Producto.Nombre="Producto con información completa";t.Producto.PesoGramos=500;
         t.Db.VinculosVariantes.Add(new(){Producto=t.Producto,Grupo=new(){Id=Guid.NewGuid(),Nombre="Ejemplo"},Firma="MUCHO",AtributosJson=JsonSerializer.Serialize(Enumerable.Range(1,10).ToDictionary(i=>"Atributo "+i,_=>new string('x',90)))});
         await t.Db.SaveChangesAsync();var s=new EtiquetasService(t.Db,new FinanzasTests.Acceso(),TimeProvider.System);
         var l=(await s.PrepararAsync([new(t.Producto.Id,1)],new(),"largo")).Value!;
-        Assert.StartsWith("Peso: 500 g",l.Filas[0].Atributos);Assert.NotNull(l.Filas[0].ErrorDiseno);
-        Assert.False((await s.ExportarAsync(l.Id,"pdf")).IsSuccess);Assert.True((await s.ExportarAsync(l.Id,"xlsx")).IsSuccess);
+        Assert.StartsWith("Peso: 500 g",l.Filas[0].Atributos);Assert.Null(l.Filas[0].ErrorDiseno);
+        Assert.True((await s.ExportarAsync(l.Id,"pdf")).IsSuccess);Assert.True((await s.ExportarAsync(l.Id,"xlsx")).IsSuccess);
         Assert.Null((await s.ObtenerAsync(l.Id)).Value!.ImpresoUtc);
     }
 

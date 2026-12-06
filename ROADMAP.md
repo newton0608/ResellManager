@@ -1,5 +1,7 @@
 # Roadmap
 
+Candidato v1.5.2 del 05/12/2026 implementado en rama, sin release/despliegue: adaptación de atributos largos en etiquetas y revisión B1 con finalización/reintento seguro. [Contrato y límites](docs/modules/etiquetas-b1.md).
+
 Hotfix 03/12/2026 desplegado en v1.5.1; aceptación funcional/física pendiente: nombres largos ajustados visualmente en el diseño común SVG/PDF/B1. [Contrato](docs/modules/etiquetas-b1.md#diseño-y-geometría).
 
 Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados y desplegados en v1.5.0. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](docs/modules/etiquetas-b1.md); aceptación física sigue pendiente.

@@ -16,7 +16,8 @@ export function validarLote(lote){
 export class ImpresionB1 {
  constructor({reservar,finalizar=async()=>{},notificar=()=>{}}){this.reservar=reservar;this.finalizar=finalizar;this.notificar=notificar;this.estado='desconectada';this.busy=false;this.bloqueado=false;this.completadas=0;this.adapter=null;this.disposed=false;}
  publicar(mensaje){this.notificar({estado:this.estado,mensaje,completadas:this.completadas,total:this.lote?.total??0,busy:this.busy,bloqueado:this.bloqueado});}
- revisar(lote,ajustes){if(this.busy)throw Error('Hay una operación en curso.');validarLote(lote);this.lote=lote;this.ajustes={...ajustes};this.bloqueado=!!lote.intentoRegistrado;this.publicar(this.bloqueado?'Este lote ya tiene un intento. Comprueba el resultado físico antes de preparar otro lote.':'Vista previa lista.');}
+ invalidarRevision(){if(this.busy)throw Error('Hay una operación en curso.');this.lote=null;this.ajustes=null;}
+ revisar(lote,ajustes){if(this.busy)throw Error('Hay una operación en curso.');validarLote(lote);this.lote=lote;this.ajustes={...ajustes};this.bloqueado=this.bloqueado||!!lote.intentoRegistrado;this.publicar(this.bloqueado?'Este lote ya tiene un intento. Comprueba el resultado físico antes de preparar otro lote.':'Vista previa lista.');}
  async conectar(adapter){
   if(this.busy||this.disposed)return;this.busy=true;this.estado='conectando';this.publicar('Selecciona tu NIIMBOT B1.');
   try{const previo=this.adapter;if(previo)previo.onDisconnect=null;this.adapter=adapter;adapter.onDisconnect=()=>this.perdida();

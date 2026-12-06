@@ -4,7 +4,8 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
-Sin cambios pendientes de release.
+- Candidato v1.5.2, implementado en rama sin release/despliegue: adaptación visual de atributos largos en SVG/PDF/B1, conservando los que caben y priorizando talla, color y aroma a un mínimo de 6 pt. Abrevia por grafemas y señala recortes/omisiones; mantiene precio completo, logo, código y geometría, datos, Excel y snapshots.
+- B1: revisión previa termina progreso en éxito/error/cancelación, permite reintentar y conserva selección/conexión; invalida la autorización anterior sin perder la protección contra duplicados. [Contrato, evidencia y límites](docs/modules/etiquetas-b1.md).
 
 ## v1.5.1 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)
 

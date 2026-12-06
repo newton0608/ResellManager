@@ -92,6 +92,24 @@ try{
  await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
  passed('Diálogo: cierre y Escape conservan selección, cantidades, conexión, revisión y ajustes; foco devuelto al botón');
+ for(const width of [390,1440]){
+  await page.setViewportSize({width,height:1000});
+  const ruta='**/etiquetas/*/b1/directa?*';
+  await page.route(ruta,r=>r.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:'Perfil sintético rechazado'})}));
+  await page.locator('[data-review]').click();await expect(page.locator('[data-status]')).toContainText('Perfil sintético rechazado');
+  await expect(page.locator('[data-total]')).toContainText('Revisión fallida');await expect(page.locator('[data-progress]')).toBeHidden();
+  await expect(page.locator('[data-preview] img')).toHaveCount(0);await expect(page.locator('[data-print]')).toBeDisabled();
+  await expect(page.locator('[data-confirm]')).not.toBeChecked();await expect(page.locator('[data-review]')).toBeEnabled();
+  await expect(page.locator('[data-connection]')).toContainText('conectada por Bluetooth');
+  await page.locator('[data-dismiss]').click();await expect(page.getByLabel('Copias de Camisa sintética',{exact:true})).toHaveValue('2');
+  await expect(page.getByLabel('Copias de Fragancia sintética',{exact:true})).toHaveValue('3');
+  assert.equal(await page.evaluate(()=>window.__prints.length),0);
+  await page.unroute(ruta);await page.getByRole('button',{name:'Impresión directa',exact:true}).click();
+  await expect(page.locator('[data-total]')).toContainText('5 etiquetas');await expect(page.locator('[data-progress]')).toBeHidden();
+  await expect(page.locator('[data-print]')).toBeDisabled();await page.locator('[data-confirm]').check();
+  await expect(page.locator('[data-print]')).toBeEnabled();
+ }
+ passed('Revisión fallida en móvil/escritorio: finaliza progreso, conserva selección/conexión, reintenta y exige confirmar de nuevo sin enviar');
  for(const width of [320,390,1440]){await page.setViewportSize({width,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.ok(await page.locator('dialog[open]').evaluate(d=>d.scrollWidth<=d.clientWidth&&d.getBoundingClientRect().width<=innerWidth&&d.getBoundingClientRect().height<=innerHeight));await page.screenshot({path:resolve(artifacts,'vista-'+width+'.png'),fullPage:true});}
  const token=await page.locator('section:has([data-b1-root]) input[name="__RequestVerificationToken"]').inputValue();
