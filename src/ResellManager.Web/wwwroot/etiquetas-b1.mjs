@@ -58,7 +58,9 @@ export async function montar(root,id,referencia){
   q('[data-dismiss]').disabled=busy;
   for(const field of root.querySelectorAll('select,input,button[data-review]'))field.disabled=busy;
   print.disabled=busy||!manifest||!q('[data-confirm]').checked||core.bloqueado||core.estado!=='conectada';
-  q('[data-progress]').max=manifest?.total??1;q('[data-progress]').value=core.completadas;
+  const progress=q('[data-progress]');progress.hidden=!busy&&(!manifest||core.completadas===0);
+  progress.max=manifest?.total??1;
+  if(reviewing)progress.removeAttribute('value');else progress.value=core.completadas;
   status.dataset.estado=core.estado;
  }
  const core=new ImpresionB1({notificar:refresh,finalizar:async()=>{await referencia.invokeMethodAsync('RegistrarImpresion');cerrar();},reservar:(lote,options)=>json(`/etiquetas/${lote}/b1/intento`,{method:'POST',headers:{'Content-Type':'application/json','RequestVerificationToken':root.closest('section').querySelector('input[name="__RequestVerificationToken"]').value},body:JSON.stringify(options)})});
@@ -72,23 +74,26 @@ export async function montar(root,id,referencia){
  listen('[data-dismiss]','click',()=>{if(!core.busy&&!reviewing)cerrar();});
  dialog.addEventListener('cancel',e=>{if(core.busy||reviewing)e.preventDefault();},{signal:abort.signal});
  dialog.addEventListener('close',restaurarScroll,{signal:abort.signal});
- for(const selector of ['[data-x]','[data-y]','[data-density]'])listen(selector,'input',()=>{guardar();revision++;manifest=null;q('[data-confirm]').checked=false;q('[data-preview]').replaceChildren();q('[data-total]').textContent='Ajustes modificados: vuelve a revisar la vista previa.';refresh();});
+ for(const selector of ['[data-x]','[data-y]','[data-density]'])listen(selector,'input',()=>{guardar();revision++;manifest=null;core.invalidarRevision();q('[data-confirm]').checked=false;q('[data-preview]').replaceChildren();q('[data-total]').textContent='Ajustes modificados: vuelve a revisar la vista previa.';refresh();});
  listen('[data-confirm]','change',()=>refresh());
  listen('[data-bt]','click',()=>{transporte='Bluetooth';guardar();return core.conectar(new BluetoothB1(globalThis.Niimbot));});
  listen('[data-usb]','click',()=>{transporte='USB';guardar();return core.conectar(new UsbB1(usb));});
  listen('[data-close]','click',()=>core.desconectar().catch(e=>refresh({mensaje:e.message})));
  listen('[data-print]','click',()=>core.imprimir().catch(e=>refresh({mensaje:e.message})));
  listen('[data-review]','click',async()=>{
-  if(core.busy||reviewing)return;const version=++revision;reviewing=true;manifest=null;q('[data-confirm]').checked=false;q('[data-preview]').replaceChildren();q('[data-total]').textContent='Revisando el lote…';refresh();
+  if(core.busy||reviewing||abort.signal.aborted)return;const version=++revision;reviewing=true;manifest=null;core.invalidarRevision();q('[data-confirm]').checked=false;q('[data-preview]').replaceChildren();q('[data-total]').textContent='Revisando el lote…';refresh({mensaje:'Revisando el lote…'});
   try{
    const a=ajustes();const lote=await json(`/etiquetas/${id}/b1/directa?x=${a.x}&y=${a.y}`,{signal:abort.signal});
-   if(version!==revision)return;core.revisar(lote,a);manifest=lote;
+   if(version!==revision||abort.signal.aborted)throw Object.assign(Error('Revisión cancelada.'),{name:'AbortError'});core.revisar(lote,a);
    const preview=q('[data-preview]');preview.replaceChildren();
    for(const fila of lote.filas){const card=document.createElement('article');card.className='grid min-w-0 gap-2 rounded-xl border border-solid border-ui-border bg-ui-canvas p-3';
     const title=document.createElement('p');title.textContent=`${fila.nombre} · ${fila.copias} etiquetas`;
     const img=document.createElement('img');img.src='data:image/png;base64,'+fila.pngBase64;img.width=384;img.height=240;img.alt='Vista previa B1 de '+fila.nombre;img.className='block h-auto w-full max-w-sm bg-white';card.append(title,img);preview.append(card);}
    q('[data-total]').textContent=`Total a imprimir: ${lote.total} etiquetas · ${lote.filas.length} productos · 384 × 240 puntos.`;
-  }catch(e){if(e.name!=='AbortError')refresh({mensaje:e.message});}
+   manifest=lote;
+  }catch(e){manifest=null;core.invalidarRevision();q('[data-preview]').replaceChildren();
+   const cancelada=e.name==='AbortError';q('[data-total]').textContent=cancelada?'Revisión cancelada. Vuelve a revisar el lote.':'Revisión fallida. Vuelve a revisar el lote.';
+   refresh({mensaje:cancelada?'Revisión cancelada.':e.message});}
   finally{reviewing=false;refresh();}
  });
  try{const libs=await librerias;usb=libs[1];loaded=true;
