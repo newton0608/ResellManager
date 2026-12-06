@@ -1,12 +1,12 @@
 # Roadmap
 
-Candidato v1.5.2 del 05/12/2026 implementado en rama, sin release/despliegue: adaptación de atributos largos en etiquetas y revisión B1 con finalización/reintento seguro. [Contrato y límites](docs/modules/etiquetas-b1.md).
+v1.5.2 desplegado el 06/12/2026, verificado técnicamente; aceptación funcional y física pendiente: adaptación de atributos largos en etiquetas y revisión B1 con finalización/reintento seguro. [Contrato y límites](docs/modules/etiquetas-b1.md).
 
 Hotfix 03/12/2026 desplegado en v1.5.1; aceptación funcional/física pendiente: nombres largos ajustados visualmente en el diseño común SVG/PDF/B1. [Contrato](docs/modules/etiquetas-b1.md#diseño-y-geometría).
 
 Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados y desplegados en v1.5.0. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](docs/modules/etiquetas-b1.md); aceptación física sigue pendiente.
 
-Resumen de planificación desde una V1 productiva. Versión global actual: **`v1.5.1`** (`3287af2`), con [producción verificada técnicamente el 03/12/2026](docs/deployment/produccion-v1-5-1-20261203.md). Los bloques V2/V3 son planificación; solo las piezas marcadas explícitamente como implementadas, como el scanner V2.1, están entregadas.
+Resumen de planificación desde una V1 productiva. Versión global actual: **`v1.5.2`** (`86ea28b`), con [producción verificada técnicamente el 06/12/2026](docs/deployment/produccion-v1-5-2-20261206.md). Los bloques V2/V3 son planificación; solo las piezas marcadas explícitamente como implementadas, como el scanner V2.1, están entregadas.
 
 Actualización 02/12/2026 de etiquetas: [impresión directa opcional B1 por Bluetooth/Bluefy y USB](docs/modules/etiquetas-b1.md) implementada, con existencias libres, preview 384 puntos, ajustes y bloqueo persistente de reenvíos. Verificada con simuladores; sigue pendiente la aceptación física autorizada de esta integración.
 

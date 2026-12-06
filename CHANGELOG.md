@@ -4,7 +4,11 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
-- Candidato v1.5.2, implementado en rama sin release/despliegue: adaptación visual de atributos largos en SVG/PDF/B1, conservando los que caben y priorizando talla, color y aroma a un mínimo de 6 pt. Abrevia por grafemas y señala recortes/omisiones; mantiene precio completo, logo, código y geometría, datos, Excel y snapshots.
+## v1.5.2 — tag del 06/12/2026
+
+Referencia: `86ea28b30b479c3fd304116caae1aae55dbcd3cd`, árbol idéntico al candidato `e32fe8a`. Desplegado el 06/12/2026 a las 16:51:58 en Guatemala mediante PR #38, sin migraciones. [Registro de producción](docs/deployment/produccion-v1-5-2-20261206.md). Aceptación funcional y física pendiente.
+
+- Hotfix: adaptación visual de atributos largos en SVG/PDF/B1, conservando los que caben y priorizando talla, color y aroma a un mínimo de 6 pt. Abrevia por grafemas y señala recortes/omisiones; mantiene precio completo, logo, código y geometría, datos, Excel y snapshots.
 - B1: revisión previa termina progreso en éxito/error/cancelación, permite reintentar y conserva selección/conexión; invalida la autorización anterior sin perder la protección contra duplicados. [Contrato, evidencia y límites](docs/modules/etiquetas-b1.md).
 
 ## v1.5.1 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)

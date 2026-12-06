@@ -8,7 +8,11 @@ de scanner, etiquetas y esbuild se instalan desde `package-lock.json` con
 `npm ci --include=dev`; los estilos y sus fuentes se copian desde
 `src/ResellManager.Web/`. `.dockerignore` conserva estas entradas en el contexto.
 
-## Instalación activa — v1.5.1, 03/12/2026
+## Instalación activa — v1.5.2, 06/12/2026
+
+Hotfix de atributos largos y revisión B1, sin cambios de esquema ni infraestructura. Imagen construida desde `e32fe8a`, árbol idéntico a `86ea28b`; respaldo consistente, arranque aislado y health productivo correctos. [Registro](produccion-v1-5-2-20261206.md). Aceptación funcional y física pendiente.
+
+## Instalación anterior — v1.5.1, 03/12/2026
 
 Hotfix de nombres largos en etiquetas, sin cambios de esquema ni infraestructura. Imagen construida desde `d0f45df`, árbol idéntico a `3287af2`; respaldo consistente, arranque aislado y health productivo correctos. [Registro](produccion-v1-5-1-20261203.md). Aceptación funcional y física pendiente.
 
