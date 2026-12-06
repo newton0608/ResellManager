@@ -1,6 +1,6 @@
 # Backlog
 
-- [x] 05/12/2026: candidato v1.5.2 implementado en rama: atributos largos adaptables en SVG/PDF/B1 y cierre de revisión B1 en éxito/error/cancelación con reintento seguro. Sin release/despliegue; QA responsive y aceptación física pendientes. [Contrato y evidencia](modules/etiquetas-b1.md).
+- [x] 06/12/2026: v1.5.2 desplegado y verificado técnicamente: atributos largos adaptables en SVG/PDF/B1 y cierre de revisión B1 en éxito/error/cancelación con reintento seguro. QA responsive y aceptación física pendientes. [Contrato y evidencia](modules/etiquetas-b1.md).
 
 - [x] Hotfix 03/12/2026: ajuste visual de nombres largos en SVG/PDF/B1 (dos líneas, 8–6 pt y puntos suspensivos), con atributos y datos completos; desplegado en v1.5.1; aceptación funcional/física pendiente. [Contrato](modules/etiquetas-b1.md#diseño-y-geometría).
 
