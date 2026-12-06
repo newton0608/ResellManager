@@ -140,21 +140,21 @@ public sealed class EtiquetasNombresTests
     }
 
     [Fact]
-    public async Task AtributosQueNoCaben_SiguenBloqueandoTodasLasSalidasGraficas()
+    public async Task AtributosLargos_SeAdaptanEnTodasLasSalidasGraficas()
     {
         await using var t = await TestDatabase.CreateAsync("PRO-000001");
         t.Producto.Nombre = new string('W', 150); t.Producto.Presentacion = new string('W', 50);
         await t.Db.SaveChangesAsync();
         var s = new EtiquetasService(t.Db, new FinanzasTests.Acceso(), TimeProvider.System);
         var lote = (await s.PrepararAsync([new(t.Producto.Id, 1)], new(), "atributos")).Value!;
-        Assert.NotNull(lote.Filas[0].ErrorDiseno);
-        Assert.False((await s.VistaPreviaAsync(lote.Id, t.Producto.Id)).IsSuccess);
-        Assert.False((await s.ExportarAsync(lote.Id, "pdf")).IsSuccess);
-        Assert.False((await s.PrepararB1Async(lote.Id)).IsSuccess);
+        Assert.Null(lote.Filas[0].ErrorDiseno);
+        Assert.True((await s.VistaPreviaAsync(lote.Id, t.Producto.Id)).IsSuccess);
+        Assert.True((await s.ExportarAsync(lote.Id, "pdf")).IsSuccess);
+        Assert.True((await s.PrepararB1Async(lote.Id)).IsSuccess);
         Assert.True((await s.ExportarAsync(lote.Id, "xlsx")).IsSuccess);
     }
 
-    private static void ComprobarGeometria(XDocument doc)
+    internal static void ComprobarGeometria(XDocument doc)
     {
         var textos = doc.Root!.Elements(Svg + "path").Select(p => Limites(p)).ToArray();
         var logo = doc.Root.Elements(Svg + "g").Single(g => g.Attribute("aria-label")!.Value == "Virtuosa Store")

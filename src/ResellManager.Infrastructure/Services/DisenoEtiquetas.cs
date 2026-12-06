@@ -13,7 +13,7 @@ internal sealed record ContornoEtiqueta(string Datos, float Grosor);
 internal sealed record DisenoEtiqueta(float Ancho, float Alto, IReadOnlyList<TextoEtiqueta> Textos, IReadOnlyList<BarraEtiqueta> Barras,
     IReadOnlyList<ContornoEtiqueta> Logo, BarraEtiqueta Separador);
 
-// Un mismo plan medido en puntos tipográficos alimenta SVG, PDF y B1. Solo el nombre puede abreviarse visualmente; nunca comprime barras.
+// Un mismo plan medido en puntos tipográficos alimenta SVG, PDF y B1. La adaptación comercial nunca comprime barras.
 internal static class DisenoEtiquetas
 {
     private const float PuntosMm = 72f / 25.4f;
@@ -69,16 +69,19 @@ internal static class DisenoEtiquetas
         var precio=fila.Precio>0 ? "Q"+fila.Precio.ToString("0.00",CultureInfo.InvariantCulture) : "Consultar precio";
         var normal=FuentesEtiquetas.Obtener(false);
         var negrita=FuentesEtiquetas.Obtener(true);
-        // Primero intenta el nombre completo hasta el mínimo existente. Solo entonces abrevia,
-        // reservando atributos íntegros, precio y geometría independiente del nombre.
+        // Conserva primero la representación anterior, incluidos los atributos íntegros.
+        // Solo si falla, adapta atributos a 6 pt reservando al menos una línea de nombre.
+        foreach (var adaptarAtributos in new[]{false,true})
         foreach (var truncarNombre in new[]{false,true})
-        foreach (var tamano in truncarNombre ? new[]{6f} : new[]{8f,7.5f,7f,6.5f,6f})
+        foreach (var tamano in truncarNombre || adaptarAtributos ? new[]{6f} : new[]{8f,7.5f,7f,6.5f,6f})
         {
             var atributoTamano=MathF.Max(6,tamano-1.5f); const float precioTamano=10;
             var anchoTexto=logoX-margen-3;
             using var nombreFont=new SKFont(negrita,tamano); using var atributoFont=new SKFont(normal,atributoTamano);
             using var precioFont=new SKFont(negrita,precioTamano);
-            var atributos=Envolver(fila.Atributos,atributoFont,anchoTexto);
+            var maxAtributos=Math.Max(0,(int)MathF.Floor((disponible-precioTamano-2-tamano*1.15f-1)/(atributoTamano*1.15f)));
+            var atributos=adaptarAtributos ? AjustarAtributos(fila.Atributos,atributoFont,anchoTexto,maxAtributos)
+                : Envolver(fila.Atributos,atributoFont,anchoTexto);
             var reservado=atributos.Count*atributoTamano*1.15f+precioTamano+2+(atributos.Count>0?1:0);
             var maxLineas=Math.Min(2,(int)MathF.Floor((disponible-reservado)/(tamano*1.15f)));
             if(maxLineas<1 || atributos.Any(a=>atributoFont.MeasureText(a)>anchoTexto)
@@ -98,6 +101,73 @@ internal static class DisenoEtiquetas
             return ServiceResult<DisenoEtiqueta>.Ok(new(ancho,alto,textos,barras,contornos,new(margen,separadorY,ancho-2*margen,punto)));
         }
         return ServiceResult<DisenoEtiqueta>.Failure($"El contenido de «{fila.Nombre}» no cabe en {perfil.AnchoMm} × {perfil.AltoMm} mm con texto legible y barras completas. Usa un perfil mayor o revisa los datos del producto.");
+    }
+
+    private static List<string> AjustarAtributos(string texto, SKFont font, float ancho, int maxLineas)
+    {
+        if(maxLineas<1 || string.IsNullOrWhiteSpace(texto))return [];
+        // El snapshot es texto, también en lotes antiguos. No consulta categorías ni deduce valores.
+        // Talla precede a color incluso si este ocupa muchas líneas; aroma precede a secundarios.
+        var atributos=texto.Split(" · ",StringSplitOptions.RemoveEmptyEntries).Select((parte,orden)=>
+        {
+            var corte=parte.IndexOf(": ",StringComparison.Ordinal);
+            var clave=corte<0 ? "" : parte[..corte].Trim();
+            var valor=corte<0 ? parte : parte[(corte+2)..];
+            var prioridad=clave.ToLowerInvariant() switch {"talla"=>0,"color"=>1,"aroma"=>2,_=>3};
+            var prefijo=clave.ToLowerInvariant() switch
+            {
+                "talla"=>"T.","color"=>"Col.","aroma"=>"Aroma", "capacidad"=>"Cap.",
+                "peso"=>"Peso","presentación"=>"Pres.",_=>Abreviar(clave,12)
+            };
+            return (Prefijo:prefijo,Valor:valor,Prioridad:prioridad,Orden:orden);
+        }).OrderBy(a=>a.Prioridad).ThenBy(a=>a.Orden).ToArray();
+        // Intenta conservar todos los atributos; solo omite los de menor prioridad si ni
+        // sus prefijos y un grafema de cada valor caben. Cada recorte/omisión queda señalado.
+        for(var cantidad=atributos.Length;cantidad>0;cantidad--)
+        {
+            var prefijos=atributos.Take(cantidad).Select(a=>a.Prefijo).ToArray();
+            List<string> EnvolverValores(string[] valores)=>Envolver(string.Join(" · ",Enumerable.Range(0,cantidad)
+                .Select(i=>(prefijos[i].Length>0?prefijos[i]+": ":"")+valores[i]
+                    +(valores[i]!=atributos[i].Valor?"…":"")))+(cantidad<atributos.Length?" · …":""),font,ancho);
+            var minimos=atributos.Take(cantidad).Select(a=>StringInfo.GetNextTextElement(a.Valor)).ToArray();
+            var minimo=EnvolverValores(minimos);
+            if(minimo.Count>maxLineas || minimo.Any(l=>font.MeasureText(l)>ancho))continue;
+            // Cota por ancho total antes de envolver: evita trabajo cuadrático con valores
+            // de miles de grafemas que jamás pueden ocupar la banda comercial disponible.
+            var valores=atributos.Take(cantidad).Select(a=>AbreviarAlAncho(a.Valor,font,ancho*maxLineas)).ToArray();
+            while(true)
+            {
+                var lineas=EnvolverValores(valores);
+                if(lineas.Count<=maxLineas && lineas.All(l=>font.MeasureText(l)<=ancho))return lineas;
+                var mayor=Enumerable.Range(0,cantidad).Where(i=>StringInfo.ParseCombiningCharacters(valores[i]).Length>1)
+                    .OrderByDescending(i=>font.MeasureText(valores[i])).FirstOrDefault(-1);
+                if(mayor<0)break;
+                var elementos=StringInfo.ParseCombiningCharacters(valores[mayor]);
+                var quitar=Math.Max(1,elementos.Length/8);
+                valores[mayor]=valores[mayor][..elementos[elementos.Length-quitar]];
+            }
+        }
+        return font.MeasureText("…")<=ancho ? ["…"] : [];
+    }
+
+    private static string AbreviarAlAncho(string texto,SKFont font,float ancho)
+    {
+        if(font.MeasureText(texto)<=ancho)return texto;
+        var elementos=StringInfo.ParseCombiningCharacters(texto);
+        var minimo=1;var maximo=elementos.Length;
+        while(minimo<maximo)
+        {
+            var medio=(minimo+maximo+1)/2;
+            var fin=medio<elementos.Length?elementos[medio]:texto.Length;
+            if(font.MeasureText(texto[..fin])<=ancho)minimo=medio;else maximo=medio-1;
+        }
+        return minimo<elementos.Length?texto[..elementos[minimo]]:texto;
+    }
+
+    private static string Abreviar(string texto,int maxGrafemas)
+    {
+        var elementos=StringInfo.ParseCombiningCharacters(texto);
+        return elementos.Length>maxGrafemas ? texto[..elementos[maxGrafemas]]+"…" : texto;
     }
 
     private static List<string>? AjustarNombre(string texto, SKFont font, float ancho, int maxLineas, bool truncar)
