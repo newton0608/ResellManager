@@ -280,28 +280,25 @@ Resultado:
 
 ## 025 Preservar clientes y productos con historial
 
-**Estado: decisión de dirección aceptada; implementación pendiente.** Confirmada
-por el responsable el 05/10/2026.
+**Estado actualizado el 05/12/2026:** Producto implementa archivo/restauración
+con borrado excepcional sin dependencias en la rama de v1.6.0, sin despliegue.
+Cliente conserva pendiente la desactivación/reactivación.
 
-Contexto: clientes/productos pueden ser referenciados por pedidos, compras,
-inventario, ventas y pagos. Perder el maestro rompe trazabilidad histórica y,
-además, mantener un único comportamiento evita dos semánticas distintas de baja.
+Decisión original del 05/10/2026: no eliminar físicamente clientes ni productos,
+con o sin historial, y ofrecer Desactivar / Reactivar. En aquella fecha las
+entidades no tenían estado activo y las FK no implementaban borrado lógico.
 
-Decisión: desde la aplicación, **clientes y productos no se eliminan físicamente**,
-tengan o no historial transaccional. La operación visible prevista es siempre
-**Desactivar / Reactivar**. La preservación del historial es una de las razones
-principales de esta política, no una condición para aplicarla.
+Revisión aprobada para Producto el 05/12/2026: permite eliminar definitivamente
+solo maestros creados por error sin movimientos, referencias históricas ni otras
+dependencias. Existencias, reservas, pedidos y anulaciones CF pendientes bloquean
+también archivar. Los productos con historial se archivan conservando sus datos,
+fotos, identidad y relaciones. Restaurar es explícito y revalida colisiones.
+El [contrato de Gestión v1.6.0](modules/gestion-productos-v1-6.md) contiene las
+reglas concretas, el inventario de dependencias y las garantías de persistencia.
 
-Estado real: las entidades no tienen estado activo y sus servicios actuales no
-ofrecen borrar/desactivar/reactivar. Las FK restrictivas existentes no equivalen
-a implementar borrado lógico. No se añade código ni migración con esta decisión.
-
-Pendiente: definir qué ocurre al desactivar un cliente con deuda o con operaciones
-activas, qué operaciones nuevas admiten maestros inactivos, comportamiento en
-búsquedas/listados, efecto del producto inactivo sobre inventario y catálogo,
-y reglas exactas de reactivación. No se deciden aún campos, filtros globales ni
-un esquema definitivo. Categorías/proveedores no reciben automáticamente la
-misma política por analogía.
+Pendiente para Cliente: reglas ante deuda u operaciones activas, búsquedas,
+operaciones nuevas y reactivación. Categorías/proveedores no reciben la misma
+política por analogía.
 
 ## 026 Separar dominios público y administrativo
 
@@ -359,3 +356,19 @@ Desde el 02/12/2026, apertura, ajustes/reversiones y anulación CF con sus expor
 El costo conocido/desconocido es explícito. Las notas de costo real conservan snapshots y habilitan informes originales/revisados con corte UTC. Q0 históricos solo se convierten mediante alcance revisado, respaldo verificado e historial idempotente. La corrección de costo no modifica la deuda del cliente.
 
 Los grupos mantienen productos independientes y la lectura pública separa disponibilidad de listados y acceso directo agotado. Se permite código interno comercial y variantes mínimas, manteniendo privados los maestros nunca recibidos y los datos administrativos. La revisión REG-AC-02 y la prueba física de etiquetas son condiciones de publicación, sin acreditar hardware ni entorno productivo con las pruebas locales.
+
+## 029 Taxonomía de calzado y variantes independientes
+
+**Estado: aprobada e implementada en rama v1.6.0, sin despliegue.**
+
+La semántica de Calzado pertenece a la categoría persistida y se hereda de su
+raíz; no se decide por nombre, ID de una base concreta ni bandera del cliente.
+La clasificación inicia como General, sin inferencia de históricos. Una talla
+unisex tiene dos decimales explícitos y una sola identidad/stock/precio; no se
+convierten sistemas automáticamente. Los límites nuevos se aplican a altas y
+campos modificados, conservando exactamente los históricos sin corrección tácita.
+
+Los grupos son vínculos de productos independientes y maestros visuales. Crear
+variantes no copia stock/historial/código comercial; seleccionar para etiquetas
+no prepara ni imprime. Toda propagación de precio/imagen requiere selección
+expresa y puntual. [Contrato y límites](modules/gestion-productos-v1-6.md).

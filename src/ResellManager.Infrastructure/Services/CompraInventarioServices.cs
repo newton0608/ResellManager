@@ -53,8 +53,8 @@ public sealed class CompraService(ResellManagerDbContext db) : ICompraService
             return ServiceResult<CompraDto>.Failure("El costo unitario excede el rango monetario permitido.");
 
         var productIds = input.Detalles.Select(x => x.ProductoId).Distinct().ToArray();
-        if (await db.Productos.CountAsync(x => productIds.Contains(x.Id), ct) != productIds.Length)
-            return ServiceResult<CompraDto>.Failure("Uno o más productos no existen.");
+        if (await db.Productos.CountAsync(x => productIds.Contains(x.Id) && !x.Archivado, ct) != productIds.Length)
+            return ServiceResult<CompraDto>.Failure("Uno o más productos no existen o están archivados.");
         if (
             input.Comprobante is not null
             && string.IsNullOrWhiteSpace(input.Comprobante.RutaDocumento)
@@ -302,7 +302,7 @@ public sealed class InventarioService(ResellManagerDbContext db) : IInventarioSe
         CancellationToken ct = default
     ) =>
         await Query(
-                db.UnidadesInventario.Where(x => x.Estado == EstadoUnidadInventario.Disponible)
+                db.UnidadesInventario.Where(x => !x.Producto.Archivado && x.Estado == EstadoUnidadInventario.Disponible)
                     .OrderBy(x => x.Producto.Nombre)
             )
             .ToListAsync(ct);
@@ -317,8 +317,10 @@ public sealed class InventarioService(ResellManagerDbContext db) : IInventarioSe
         if (!string.IsNullOrWhiteSpace(termino))
         {
             termino = termino.Trim();
+            decimal? talla = ResellManager.Application.Common.TallasCalzado.Intentar(termino,out var n) ? n : null;
             unidades = unidades.Where(x =>
                 x.Producto.Nombre.Contains(termino)
+                || (x.Producto.Talla != null && x.Producto.Talla==termino) || (talla!=null&&(x.Producto.TallaHombre==talla||x.Producto.TallaMujer==talla))
                 || x.Producto.CodigoInterno.Contains(termino)
                 || x.CodigoInterno.Contains(termino)
             );
@@ -352,6 +354,8 @@ public sealed class InventarioService(ResellManagerDbContext db) : IInventarioSe
             return ServiceResult<IReadOnlyList<UnidadInventarioDto>>.Failure(
                 "Una o más unidades de inventario no existen."
             );
+        if (await db.UnidadesInventario.AnyAsync(x => ids.Contains(x.Id) && x.Producto.Archivado, ct))
+            return ServiceResult<IReadOnlyList<UnidadInventarioDto>>.Failure("No se puede recibir inventario de productos archivados. Restáuralos antes de continuar.");
         if (unidades.Select(x => x.DetalleCompra.CompraId).Distinct().Count() != 1)
             return ServiceResult<IReadOnlyList<UnidadInventarioDto>>.Failure(
                 "Confirma la recepción de una sola compra a la vez."
@@ -421,6 +425,8 @@ public sealed class InventarioService(ResellManagerDbContext db) : IInventarioSe
             return ServiceResult<UnidadInventarioDto>.Failure(
                 "Un pedido de catálogo no puede reservar unidades de inventario."
             );
+        if (await db.Productos.AnyAsync(x => x.Id == unidad.ProductoId && x.Archivado, ct))
+            return ServiceResult<UnidadInventarioDto>.Failure("No se puede reservar un producto archivado.");
         if (unidad.ProductoId != detalle.ProductoId)
             return ServiceResult<UnidadInventarioDto>.Failure(
                 "La unidad y el detalle de pedido deben corresponder al mismo producto."
@@ -489,6 +495,8 @@ public sealed class InventarioService(ResellManagerDbContext db) : IInventarioSe
                 "Unidad de inventario no encontrada."
             );
 
+        if (await db.Productos.AnyAsync(x => x.Id == unidad.ProductoId && x.Archivado, ct))
+            return ServiceResult<UnidadInventarioDto>.Failure("Producto archivado: restáuralo antes de cambiar su estado de inventario.");
         if (unidad.Estado == estado)
             return ServiceResult<UnidadInventarioDto>.Ok(
                 await Query(db.UnidadesInventario.Where(x => x.Id == id)).SingleAsync(ct)
@@ -540,5 +548,5 @@ public sealed class InventarioService(ResellManagerDbContext db) : IInventarioSe
                 x.DetallePedidoReserva == null ? null : x.DetallePedidoReserva.PedidoId,
                 x.DetallePedidoReserva == null ? null : x.DetallePedidoReserva.Pedido.ClienteId,
                 x.CostoConocido || x.NotasCosto.Any()
-            ));
+            ) { Talla=x.Producto.Talla,TipoTalla=x.Producto.TipoTalla,TallaHombre=x.Producto.TallaHombre,TallaMujer=x.Producto.TallaMujer });
 }

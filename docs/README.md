@@ -32,6 +32,7 @@ como tales en el [registro de decisiones](11_DecisionesDeDiseño.md).
 | Movimientos y operaciones nuevas | [Contrato de implementación](modules/operaciones-financieras-y-productos.md) | Apertura, ajustes, CF, anulaciones, precios, variantes, etiquetas y costos; sin despliegue. |
 | Clientes | [Módulo](modules/clientes.md) | Actividad/saldo; decisión 025 pendiente. |
 | Productos / categorías | [Módulo](modules/productos.md) | [Medidas](23_MedidasYPresentacionProducto.md), [imagen](24_ImagenPrincipalProducto.md), [scanner](29_BarcodeScanner.md), [lookup externo](modules/productos-lookup-codigo-barras.md), [selectores/progreso de fotos implementados](modules/catalogo-v1-4-ajustes-ux.md). |
+| Gestión de productos v1.6.0 | [Contrato](modules/gestion-productos-v1-6.md) | Alcance explícito, bajas seguras, grupos/vistas, variantes, Etiquetas, miniaturas y calzado por taxonomía; en rama sin despliegue. |
 | Compras / proveedores | [Módulo](modules/compras.md) | [Comprobantes](16_Fase58_ComprasYComprobantes.md), [GTQ/USD](28_MonedasDeCompra.md), [scanner y alta contextual V2.1](modules/scanner-operativo-v2-1.md) implementados; aceptación física en iPhone 14 Plus + Brave registrada en el contrato. |
 | Inventario | [Módulo](modules/inventario.md) | Reglas físicas, recepción y [scanner operativo V2.1](modules/scanner-operativo-v2-1.md) implementado; aceptación física en iPhone 14 Plus + Brave registrada en el contrato. |
 | Pedidos / reservas | [Módulo](modules/pedidos.md) | [Códigos y canales](15_CodigosYCanalesVenta.md). |

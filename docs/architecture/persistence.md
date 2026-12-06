@@ -22,9 +22,11 @@ y el [snapshot/migraciones](../../src/ResellManager.Infrastructure/Persistence/M
   [runbook](../deployment/deployment.md).
 - Hay restricciones de relación `Restrict`, `Cascade` y `SetNull` según entidad.
   Las FK no implementan por sí mismas una política de borrado lógico.
-  Cliente/Producto no tienen estado activo, filtros de desactivación ni casos de
-  uso de reactivación; [decisión 025](../11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial)
-  sigue pendiente de implementación, sin migración definida.
+  Producto incorpora archivo/restauración, versión de concurrencia e identificadores
+  retirados en [Gestión v1.6.0](../modules/gestion-productos-v1-6.md), implementada
+  en rama sin despliegue. No hay filtros EF globales que oculten historial.
+  Cliente conserva pendiente la decisión 025.
+
 
 El diagrama se encuentra en:
 `docs/diagrams/09_BaseDeDatos.drawio`
@@ -106,3 +108,13 @@ GTQ es la moneda base. Compra y DetalleCompra conservan costos originales GTQ/US
 `20261130032356_CodigosProductosCortos` añade `CodigosAnterioresProducto`, con PK CodigoAnterior, ProductoId (índice y FK Restrict), CodigoNuevo, Migracion y RegistradoUtc. Genera el mapeo completo antes de actualizar exclusivamente Productos.CodigoInterno. Se conserva el índice único existente y se añaden triggers de inmutabilidad de código/mapeo y contra colisiones cruzadas nuevas. EF también rechaza cambios al código o historial.
 
 Los Id y demás tablas comerciales se conservan. Los alias no se publican como colección de datos; se usan en consultas de búsqueda/resolución. La transacción verifica cobertura, asignación, colisiones y FK antes del registro en __EFMigrationsHistory. Las altas reservan el siguiente Id respetando sqlite_sequence en una transacción; no hay tabla de contadores comerciales. Estrategia y excepción ante colisión en [Códigos](../15_CodigosYCanalesVenta.md). El downgrade no elimina referencias emitidas: recuperar el respaldo previo junto con aplicación compatible según el [runbook](../deployment/deployment.md#migración-de-códigos-de-producto). No se ha aplicado sobre producción.
+
+## Variantes y tallas v1.6.0 en rama
+
+La migración de tallas añade tipo convencional por defecto y dos decimales
+nullable, almacenados como TEXT en SQLite para no usar afinidad REAL. La
+clasificación estable `Categoria.TipoProducto` se añade con General por defecto;
+no reclasifica categorías por nombre ni convierte productos anteriores. El
+servidor deriva la validación de categoría/subcategoría persistidas. Límites de
+captura e históricos intactos se validan por contrato, sin reconstruir tablas ni
+recortar textos históricos. [Contrato](../modules/gestion-productos-v1-6.md#tallas-taxonomía-y-límites-de-captura).

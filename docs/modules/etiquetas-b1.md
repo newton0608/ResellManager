@@ -4,6 +4,14 @@ Estado: conector del 02/12/2026 y reorganización/diseño del 03/12/2026 impleme
 
 Hotfix de nombres largos desplegado en v1.5.1: el nombre se adapta visualmente sin bloquear por su longitud un perfil que admite los demás elementos. [Registro de producción](../deployment/produccion-v1-5-1-20261203.md). Aceptación funcional y física pendiente.
 
+## Selección de variantes v1.6.0 en rama
+
+La ampliación [Gestión de productos](gestion-productos-v1-6.md#selección-de-variantes-en-etiquetas)
+añade selección explícita de tallas/colores desde el producto buscado o escaneado,
+miniaturas y calzado compacto M6/W8. Conserva copias, snapshots, preparación
+expresa y contratos de impresión siguientes; no modifica diseño, lector,
+transporte ni firmware. Todavía no está integrada ni desplegada.
+
 ## Flujo y cantidades
 
 En `/productos/etiquetas` se conserva el buscador/scanner, la selección por Producto, las copias manuales, los snapshots históricos y las exportaciones Excel/PDF. La pantalla principal prioriza búsqueda, scanner, selección y copias. «Impresión directa» prepara el lote si hace falta y abre un diálogo nativo adaptable a móvil; Excel/PDF y la revisión general siguen en la página. No cambia inventario, precios, reservas ni firmware.

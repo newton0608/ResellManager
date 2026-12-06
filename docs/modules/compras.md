@@ -27,6 +27,10 @@ GTQ continúa siendo la moneda base del resto del negocio.
   Cancelación/fallo conservan el formulario y el comprobante; evidencia en el
   [cierre de ajustes](scanner-operativo-v2-1.md#ajustes-implementados-y-validados--06102026). La [aceptación física posterior](../auditorias/scanner-v2-1-cierre-tecnico-20261017.md#validación-física-comunicada-por-usuario--17102026) conserva el alcance declarado por el usuario y sus metadatos disponibles.
 
+## Productos archivados
+
+Las altas de compra rechazan productos archivados, también por llamada directa al servicio. El historial conserva sus relaciones. [Gestión v1.6.0 en rama](gestion-productos-v1-6.md).
+
 ## Dónde trabajar y validar
 
 - [CompraService](../../src/ResellManager.Infrastructure/Services/CompraInventarioServices.cs)

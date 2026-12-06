@@ -1,0 +1,11 @@
+<p class="m-0 text-sm @(Excedido ? "text-ui-danger" : "text-ui-muted")" aria-live="polite">
+    @Campo: @(Valor?.Length??0)/@Limite caracteres.
+    @if(Excedido){<span>@(Valor==Original ? "Valor histórico: puedes conservarlo sin modificar o corregirlo explícitamente." : $"Máximo {Limite}. Corrige el valor completo; no se truncará automáticamente.")</span>}
+</p>
+@code {
+    [Parameter] public string Campo{get;set;}="";
+    [Parameter] public string? Valor{get;set;}
+    [Parameter] public string? Original{get;set;}
+    [Parameter] public int Limite{get;set;}
+    private bool Excedido=>Valor?.Length>Limite;
+}

@@ -1,5 +1,9 @@
 # Backlog
 
+- [x] v1.6.0 en rama: gestión centralizada de grupos, pestañas y conteos globales, vista cotidiana individual/agrupada, alta de variantes, selección explícita desde Etiquetas y miniaturas existentes.
+- [x] v1.6.0 en rama: calzado convencional/hombre/mujer/unisex, clasificación estable en categoría validada por servidor, decimales exactos y límites de captura con conservación de históricos. [Contrato](modules/gestion-productos-v1-6.md).
+- [ ] v1.6.0: QA visual móvil/escritorio en navegador compatible y aceptación física de impresión vigente. Las pruebas de render y estado no certifican esa aceptación.
+
 - [x] Hotfix 03/12/2026: ajuste visual de nombres largos en SVG/PDF/B1 (dos líneas, 8–6 pt y puntos suspensivos), con atributos y datos completos; desplegado en v1.5.1; aceptación funcional/física pendiente. [Contrato](modules/etiquetas-b1.md#diseño-y-geometría).
 
 - [x] 03/12/2026: despliegue v1.5.0, integración PR #31/#32 y tres migraciones EF verificadas; [registro](deployment/produccion-v1-5-0-20261203.md). Pendiente aceptación física de impresión integrada.
@@ -167,7 +171,7 @@ La ampliación financiera incorpora revalidación bajo transacciones SQLite, com
 - [x] Consultar detalle de producto.
 - [x] Ampliación posterior: capturar `CodigoBarras` con cámara en alta/edición mediante el scanner compartido, conservando entrada manual.
 - [x] Ampliación posterior: búsqueda asistida externa al agregar producto, con coincidencia local primero, revisión antes de importar, fallback Open Facts/UPCitemdb e imagen externa pendiente hasta el guardado.
-- [ ] V2: definir eliminación/desactivación segura de productos, preservando ventas, pedidos, compras e historial. Evaluar borrado lógico como alternativa preferente al borrado físico.
+- [x] v1.6.0 en rama, sin despliegue: archivo/restauración y eliminación excepcional sin dependencias, con revisión de lotes y preservación del historial. [Contrato y QA pendiente](modules/gestion-productos-v1-6.md).
 
 ---
 

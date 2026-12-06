@@ -32,10 +32,10 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
     // Misma unidad Disponible, sin reserva ni venta Registrada; cancelaciones no bloquean.
     // La ficha y sus imágenes siguen accesibles si hubo inventario recibido.
     // Maestros sin mercancía recibida no se publican por conocer su ID.
-    private IQueryable<Producto> ProductosPublicables() => db.Productos.AsNoTracking()
+    private IQueryable<Producto> ProductosPublicables() => db.Productos.AsNoTracking().Where(p => !p.Archivado)
         .Where(p => p.UnidadesInventario.Any(u => u.FechaIngreso != null));
 
-    private IQueryable<Producto> ProductosDisponibles() => db.Productos.AsNoTracking()
+    private IQueryable<Producto> ProductosDisponibles() => db.Productos.AsNoTracking().Where(p => !p.Archivado)
         .Where(p => p.UnidadesInventario.Any(u =>
             u.Estado == EstadoUnidadInventario.Disponible
             && u.DetallePedidoReservaId == null
@@ -45,8 +45,10 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
     {
         var productos = ProductosDisponibles();
         var texto = termino?.Trim().ToLowerInvariant() ?? string.Empty;
+        decimal? talla = TallasCalzado.Intentar(texto, out var n) ? n : null;
         if (texto.Length > 0)
             productos = productos.Where(p => p.Nombre.ToLower().Contains(texto)
+                || (p.Talla != null && p.Talla == texto) || (talla != null && (p.TallaHombre == talla || p.TallaMujer == talla))
                 || p.CodigoInterno.ToLower().Contains(texto)
                 || db.CodigosAnterioresProducto.Any(a => a.ProductoId == p.Id && a.CodigoAnterior.ToLower().Contains(texto))
                 || (p.CodigoBarras != null && p.CodigoBarras.ToLower().Contains(texto)));
@@ -204,7 +206,7 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
         int productoId, CancellationToken ct = default)
     {
         var producto = await ProductosPublicables().Where(p => p.Id == productoId)
-            .Include(p => p.Categoria).Include(p => p.Imagenes).FirstOrDefaultAsync(ct);
+            .Include(p => p.Categoria).ThenInclude(c=>c.CategoriaPadre).Include(p => p.Imagenes).FirstOrDefaultAsync(ct);
         if (producto is null)
             return ServiceResult<ProductoCatalogoDetalleDto>.Failure("Producto no encontrado.");
         IReadOnlyList<ImagenCatalogoDto> imagenes = producto.Imagenes.OrderBy(i => i.Orden).ThenBy(i => i.Id)
@@ -218,7 +220,7 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
         var variantes = new List<VarianteDto>();
         if(vinculo is not null)
         {
-            var vinculadas = await db.VinculosVariantes.AsNoTracking().Where(x=>x.GrupoId==vinculo.GrupoId && x.Producto.UnidadesInventario.Any(u=>u.FechaIngreso!=null)).Include(x=>x.Producto).OrderBy(x=>x.Producto.Nombre).ThenBy(x=>x.ProductoId).ToListAsync(ct);
+            var vinculadas = await db.VinculosVariantes.AsNoTracking().Where(x=>x.GrupoId==vinculo.GrupoId && !x.Producto.Archivado && x.Producto.UnidadesInventario.Any(u=>u.FechaIngreso!=null)).Include(x=>x.Producto).OrderBy(x=>x.Producto.Nombre).ThenBy(x=>x.ProductoId).ToListAsync(ct);
             var ids = vinculadas.Select(x=>x.ProductoId).ToArray();
             var disponibles = await ProductosDisponibles().Where(x=>ids.Contains(x.Id)).Select(x=>x.Id).ToListAsync(ct);
             variantes.AddRange(vinculadas.Select(x=>new VarianteDto(x.ProductoId,x.Producto.Nombre,ProductoOperacionesService.Describir(x.AtributosJson,x.Producto),disponibles.Contains(x.ProductoId),x.Producto.PrecioSugerido)
@@ -229,9 +231,9 @@ public sealed class CatalogoPublicoService : ICatalogoPublicoService
         }
         return ServiceResult<ProductoCatalogoDetalleDto>.Ok(new ProductoCatalogoDetalleDto(
             producto.Id, producto.Nombre, producto.Descripcion, producto.Marca, producto.Modelo,
-            producto.Color, producto.Talla, producto.ContenidoMl, producto.PesoGramos, producto.Presentacion,
+            producto.Color, TallasCalzado.Mostrar(producto), producto.ContenidoMl, producto.PesoGramos, producto.Presentacion,
             producto.CategoriaId, producto.Categoria.Nombre, producto.PrecioSugerido,
-            !string.IsNullOrWhiteSpace(producto.ImagenPrincipalRuta), disponible, imagenes, producto.CodigoInterno, variantes));
+            !string.IsNullOrWhiteSpace(producto.ImagenPrincipalRuta), disponible, imagenes, producto.CodigoInterno, variantes) { EsCalzado=producto.Categoria.TipoProducto==TipoProductoCategoria.Calzado||producto.Categoria.CategoriaPadre?.TipoProducto==TipoProductoCategoria.Calzado,TipoTalla=producto.TipoTalla,TallaHombre=producto.TallaHombre,TallaMujer=producto.TallaMujer });
     }
 
     public async Task<ServiceResult<ImagenProductoLectura>> AbrirImagenPrincipalAsync(

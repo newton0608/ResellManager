@@ -29,6 +29,7 @@ internal static class CodigosProducto
                     SELECT CodigoInterno AS Codigo FROM Productos
                     UNION ALL SELECT CodigoBarras FROM Productos WHERE CodigoBarras IS NOT NULL
                     UNION ALL SELECT CodigoAnterior FROM CodigosAnterioresProducto
+                    UNION ALL SELECT Codigo FROM CodigosProductosRetirados
                 ) WHERE substr(Codigo,1,4)='PRO-' AND length(substr(Codigo,5)) BETWEEN 1 AND 18
                     AND substr(Codigo,5) NOT GLOB '*[^0-9]*'
             )
@@ -41,12 +42,14 @@ internal static class CodigosProducto
 
     internal static async Task<bool> ExisteAsync(ResellManagerDbContext db, string codigo, CancellationToken ct) =>
         await db.Productos.AnyAsync(x => x.CodigoInterno == codigo || x.CodigoBarras == codigo, ct)
-        || await db.CodigosAnterioresProducto.AnyAsync(x => x.CodigoAnterior == codigo, ct);
+        || await db.CodigosAnterioresProducto.AnyAsync(x => x.CodigoAnterior == codigo, ct)
+        || await db.CodigosProductosRetirados.AnyAsync(x => x.Codigo == codigo, ct);
 
     internal static async Task<bool> BarcodeOcupaIdentificadorAsync(ResellManagerDbContext db, string? codigo, int? propio, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(codigo)) return false;
         return await db.Productos.AnyAsync(x => x.Id != propio && x.CodigoInterno == codigo, ct)
-            || await db.CodigosAnterioresProducto.AnyAsync(x => x.ProductoId != propio && x.CodigoAnterior == codigo, ct);
+            || await db.CodigosAnterioresProducto.AnyAsync(x => x.ProductoId != propio && x.CodigoAnterior == codigo, ct)
+            || await db.CodigosProductosRetirados.AnyAsync(x => x.Codigo == codigo, ct);
     }
 }

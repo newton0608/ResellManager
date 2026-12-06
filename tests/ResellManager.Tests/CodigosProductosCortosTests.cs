@@ -41,12 +41,14 @@ public sealed class CodigosProductosCortosTests
         var grupo=new GrupoVariantes{Id=Guid.NewGuid(),Nombre="Grupo sintético"};
         var lote=new LoteEtiquetas{Id=Guid.NewGuid(),UsuarioId="qa",CreadoUtc=new(2026,11,1,12,0,0,DateTimeKind.Utc),
             ContenidoJson=JsonSerializer.Serialize(new{Perfil=new ResellManager.Application.Interfaces.PerfilEtiquetas(),Filas=new[]{new ResellManager.Application.Interfaces.FilaEtiquetaDto(1,p.Nombre,p.CodigoInterno,150,3,"Azul · M")}})};
-        db.AddRange(p,otro,disponible,linea,new Pago{Cliente=cliente,Fecha=new(2026,11,2),Monto=10,MetodoPago=MetodoPago.Efectivo},
+        await using var historico = new ResellManagerDbContext(new DbContextOptionsBuilder<ResellManagerDbContext>()
+            .UseSqlite("Data Source="+ruta+";Pooling=False").ReplaceService<IModelCustomizer, ModeloAnterior>().Options);
+        historico.AddRange(p,otro,disponible,linea,new Pago{Cliente=cliente,Fecha=new(2026,11,2),Monto=10,MetodoPago=MetodoPago.Efectivo},
             new ProductoImagen{Id=Guid.NewGuid(),Producto=p,RutaRelativa="productos/1/foto-historica.webp",Orden=0},
             new VinculoVariante{Producto=p,Grupo=grupo,Firma="AZUL",AtributosJson="{\"Aroma\":\"Lavanda\"}"},
             new VinculoVariante{Producto=otro,Grupo=grupo,Firma="OTRA",AtributosJson="{}"},lote,
             new ComandoFinanciero{Clave="documento-historico",Huella="histórica",Resultado=JsonSerializer.Serialize(new{ProductoId=1,CodigoOriginal=p.CodigoInterno}),UsuarioId="qa",RegistradoUtc=new(2026,11,1,12,0,0,DateTimeKind.Utc)});
-        await db.SaveChangesAsync();
+        await historico.SaveChangesAsync();
     }
 
     [Fact]
@@ -199,17 +201,28 @@ public sealed class CodigosProductosCortosTests
 
     internal static async Task<string> HuellaNegocioAsync(ResellManagerDbContext db)
     {
+        // Compara los campos del contrato histórico; GestiónProductos prueba aparte las columnas y tabla aditivas.
         await db.Database.OpenConnectionAsync();var conexion=db.Database.GetDbConnection();var resultado=new StringBuilder();
-        using var listar=conexion.CreateCommand();listar.CommandText="SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('CodigosAnterioresProducto','__EFMigrationsHistory','__EFMigrationsLock') ORDER BY name";
+        using var listar=conexion.CreateCommand();listar.CommandText="SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('CodigosAnterioresProducto','CodigosProductosRetirados','__EFMigrationsHistory','__EFMigrationsLock') ORDER BY name";
         var tablas=new List<string>();using(var lector=await listar.ExecuteReaderAsync())while(await lector.ReadAsync())tablas.Add(lector.GetString(0));
         foreach(var tabla in tablas)
         {
             using var esquema=conexion.CreateCommand();esquema.CommandText="PRAGMA table_info(\""+tabla+"\")";var columnas=new List<string>();
-            using(var lector=await esquema.ExecuteReaderAsync())while(await lector.ReadAsync())if(tabla!="Productos" || lector.GetString(1)!="CodigoInterno")columnas.Add('"'+lector.GetString(1)+'"');
+            using(var lector=await esquema.ExecuteReaderAsync())while(await lector.ReadAsync())if((tabla!="Categorias"||lector.GetString(1)!="TipoProducto") && (tabla!="Productos" || lector.GetString(1) is not ("CodigoInterno" or "Archivado" or "Version" or "EsCalzado" or "TipoTalla" or "TallaHombre" or "TallaMujer")))columnas.Add('"'+lector.GetString(1)+'"');
             using var consulta=conexion.CreateCommand();consulta.CommandText="SELECT "+string.Join(',',columnas)+" FROM \""+tabla+'"';var filas=new List<string>();
             using(var lector=await consulta.ExecuteReaderAsync())while(await lector.ReadAsync())filas.Add(string.Join("|",Enumerable.Range(0,lector.FieldCount).Select(i=>lector.IsDBNull(i)?"<NULL>":Convert.ToString(lector.GetValue(i),System.Globalization.CultureInfo.InvariantCulture))));
             resultado.Append(tabla).Append('\n').AppendJoin('\n',filas.Order(StringComparer.Ordinal)).Append('\n');
         }
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(resultado.ToString())));
+    }
+    private sealed class ModeloAnterior(ModelCustomizerDependencies dependencies) : ModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            modelBuilder.Entity<Producto>().Ignore(x => x.Archivado).Ignore(x => x.Version).Ignore(x => x.EsCalzado).Ignore(x => x.TipoTalla).Ignore(x => x.TallaHombre).Ignore(x => x.TallaMujer);
+            modelBuilder.Ignore<CodigoProductoRetirado>();
+            modelBuilder.Entity<Categoria>().Ignore(x=>x.TipoProducto);
+        }
     }
 }

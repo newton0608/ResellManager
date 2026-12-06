@@ -106,4 +106,11 @@ public sealed record UnidadInventarioDto(
     int? PedidoReservaId,
     int? ClienteReservaId,
     bool CostoConocido = true
-);
+)
+{
+    public string? Talla { get; init; }
+    public ResellManager.Domain.Enums.TipoTallaCalzado TipoTalla { get; init; }
+    public decimal? TallaHombre { get; init; }
+    public decimal? TallaMujer { get; init; }
+    public string? TallaVisible => ResellManager.Application.Common.TallasCalzado.Mostrar(Talla,TipoTalla,TallaHombre,TallaMujer);
+}

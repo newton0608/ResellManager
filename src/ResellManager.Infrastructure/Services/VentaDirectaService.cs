@@ -29,7 +29,7 @@ public sealed class VentaDirectaService(ResellManagerDbContext db, ICuentaOperat
         var ids=input.Detalles.Select(x=>x.UnidadInventarioId!.Value).ToArray();
         if(ids.Distinct().Count()!=ids.Length) return "No puede venderse dos veces una misma unidad.";
         var elegibles=await db.UnidadesInventario.AsNoTracking().CountAsync(x=>ids.Contains(x.Id)
-            && x.Estado==EstadoUnidadInventario.Disponible && x.DetallePedidoReservaId==null
+            && !x.Producto.Archivado && x.Estado==EstadoUnidadInventario.Disponible && x.DetallePedidoReservaId==null
             && !x.DetallesVenta.Any(d=>d.Venta.Estado==EstadoVenta.Registrada),ct);
         if(elegibles!=ids.Length) return "Una o más unidades ya no están disponibles o recibieron una reserva. Revisa los artículos.";
         if(input.ClienteId.HasValue)

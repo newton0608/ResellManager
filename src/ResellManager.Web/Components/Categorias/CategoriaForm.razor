@@ -32,6 +32,13 @@
                 <ValidationMessage For="() => Modelo.CategoriaPadreId" />
             </div>
 
+            <label>Regla de tallas de la categoría
+                <InputSelect class="ui-input" @bind-Value="Modelo.TipoProducto" disabled="@Guardando">
+                    <option value="@ResellManager.Domain.Enums.TipoProductoCategoria.General">General: talla alfanumérica opcional</option>
+                    <option value="@ResellManager.Domain.Enums.TipoProductoCategoria.Calzado">Calzado: tallas numéricas</option>
+                </InputSelect>
+                <span class="text-sm text-ui-muted">Las subcategorías heredan Calzado de su raíz. Cambiar esta clasificación no convierte tallas ni modifica productos existentes.</span>
+            </label>
             <div class="grid min-w-0 gap-2">
                 <label class="text-sm font-medium" for="categoria-observaciones">Observaciones</label>
                 <InputTextArea class="ui-input min-h-28 resize-y" disabled="@Guardando" aria-describedby="categoria-observaciones-validacion" id="categoria-observaciones" @bind-Value="Modelo.Observaciones" rows="4" />

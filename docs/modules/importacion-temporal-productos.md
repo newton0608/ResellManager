@@ -32,7 +32,18 @@ La API devuelve 400 para estructura inválida, 409 para conflictos o falta de co
 
 ## Validación y repetición
 
-La revisión previa comprueba nombre obligatorio de hasta 200 caracteres, precio no negativo, categoría existente y jerarquía raíz/hija, coherencia de la principal declarada, medidas positivas, exclusión entre ml y gramos y presentación de hasta 100 caracteres.
+La revisión previa comprueba nombre obligatorio, precio no negativo, categoría
+existente y jerarquía raíz/hija, coherencia de la principal declarada, medidas
+positivas, exclusión entre ml y gramos y presentación de hasta 100 caracteres.
+Desde v1.6.0 en rama aplica los límites de Nombre 150, Marca 60, Modelo 80, Color
+40 y talla alfanumérica 15; servidor y revisión comparten la validación. Calzado
+se determina desde la taxonomía persistida de categoría/raíz, ignorando la bandera
+`esCalzado` del cliente. Tipo de talla y campos hombre/mujer siguen el
+[contrato de calzado](gestion-productos-v1-6.md#tallas-taxonomía-y-límites-de-captura),
+con entradas textuales numéricas estrictas para conservar su representación
+(por ejemplo `tallaHombre: "6.5"`, `tallaMujer: "8.5"`, `tipoTalla: 3`). No cambia
+la autorización temporal ni transforma esta herramienta de altas en edición de
+históricos.
 
 - Un código de barras existente, comparado sin espacios extremos y sin distinguir mayúsculas, bloquea la creación. Se almacena sin espacios extremos y vuelve a verificarse dentro del servicio de galería.
 - Una definición idéntica por nombre, marca, modelo, color, talla, contenido, peso y presentación bloquea la creación. El precio y la descripción no distinguen variantes ni autorizan sobrescribir el registro.

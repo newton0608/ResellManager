@@ -1,6 +1,7 @@
 @page "/productos/{Id:int}"
 @rendermode InteractiveServer
 @inject IProductoService ProductoService
+@inject NavigationManager Navegacion
 @inject ILogger<ProductoDetalle> Logger
 
 <PageTitle>Detalle de producto | ResellManager</PageTitle>
@@ -30,6 +31,7 @@
         <section class="min-w-0 space-y-2" aria-labelledby="titulo-detalle-producto">
             <p class="m-0 text-xs font-semibold tracking-wide text-ui-muted uppercase">Productos</p>
             <h1 class="m-0 text-3xl font-bold tracking-tight text-ui-ink [overflow-wrap:anywhere] sm:text-4xl" id="titulo-detalle-producto">@Producto.Nombre</h1>
+            @if (Producto.Archivado) { <p class="font-semibold" role="status">Producto archivado · disponible para consultas históricas</p> }
             <p class="m-0 max-w-2xl text-sm leading-6 text-ui-muted">Definición del artículo y datos de referencia del catálogo.</p>
         </section>
 
@@ -94,7 +96,7 @@
                             <dt class="font-medium text-ui-muted">Color</dt><dd class="m-0 min-w-0 [overflow-wrap:anywhere]">@ProductoPresentacion.TextoOpcional(Producto.Color)</dd>
                         </div>
                         <div class="grid min-w-0 gap-1">
-                            <dt class="font-medium text-ui-muted">Talla</dt><dd class="m-0 min-w-0 [overflow-wrap:anywhere]">@ProductoPresentacion.TextoOpcional(Producto.Talla)</dd>
+                            <dt class="font-medium text-ui-muted">Talla</dt><dd class="m-0 min-w-0 [overflow-wrap:anywhere]">@ProductoPresentacion.TextoOpcional(Producto.TallaVisible)</dd>
                         </div>
                         @if (!string.IsNullOrWhiteSpace(Producto.Presentacion))
                         {
@@ -121,12 +123,30 @@
 
         <div class="grid min-w-0 grid-cols-2 gap-3 sm:flex sm:flex-wrap">
             <a class="ui-button border-ui-control bg-white text-ui-ink hover:bg-ui-canvas" href="/productos">Volver</a>
-            <a class="ui-button bg-ui-accent text-white hover:bg-ui-accent-hover" href="/productos/@Id/editar">Editar producto</a>
+            @if (!Producto.Archivado)
+            {
+                <a class="ui-button bg-ui-accent text-white hover:bg-ui-accent-hover" href="/productos/@Id/editar">Editar producto</a>
+                <a class="ui-button border-ui-control bg-white" href="/productos/@Id/agregar-variante">Agregar variante</a>
+                <a class="ui-button border-ui-control bg-white" href="/productos/@Id/variantes">Gestionar vínculo individual</a>
+            }
+            <button class="ui-button border-ui-control bg-white" @onclick="() => GestionAbierta = true">@(Producto.Archivado ? "Gestionar archivado" : "Precio, imagen y estado")</button>
         </div>
     }
 </div>
 
+@if (GestionAbierta && Producto is not null)
+{
+    <ProductoGestionDialogo Individual="Producto" Guardado="GestionCompletada" Cancelar="() => GestionAbierta = false" />
+}
 @code {
+    private bool GestionAbierta;
+    private async Task GestionCompletada(ProductoGestionResultado r)
+    {
+        GestionAbierta = false;
+        if (r.Accion == AccionProducto.Eliminar) { Navegacion.NavigateTo("/productos"); return; }
+        await CargarAsync();
+    }
+
     [Parameter]
     public int Id { get; set; }
 

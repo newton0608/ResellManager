@@ -1,5 +1,14 @@
 # Roadmap
 
+## v1.6.0 — Gestión de productos (implementada en rama)
+
+Precio y portada por alcance explícito, selección múltiple, archivo/restauración
+y borrado excepcional sin dependencias implementados. Incluye administración de
+variantes, vista individual/agrupada, selección de variantes en Etiquetas,
+miniaturas reutilizadas, alta de variantes y calzado estructurado con taxonomía
+estable y límites de captura; migraciones aditivas y pruebas de integridad. [Contrato y QA pendiente](docs/modules/gestion-productos-v1-6.md).
+Sin integración, publicación ni despliegue; independiente del hotfix v1.5.2.
+
 Hotfix 03/12/2026 desplegado en v1.5.1; aceptación funcional/física pendiente: nombres largos ajustados visualmente en el diseño común SVG/PDF/B1. [Contrato](docs/modules/etiquetas-b1.md#diseño-y-geometría).
 
 Actualización 03/12/2026: diálogo adaptable de impresión directa, preferencias locales por dispositivo y rediseño unificado con logo de contorno y código legible implementados y desplegados en v1.5.0. La finalización manual/directa limpia la pantalla solo tras registro exitoso y cierra automáticamente el diálogo directo; conserva estado ante fallos. [Contrato y límites de verificación](docs/modules/etiquetas-b1.md); aceptación física sigue pendiente.
@@ -32,7 +41,7 @@ Modelo propuesto, reglas y decisiones abiertas en [Medidas y presentación de pr
 
 ## Ampliaciones ya incorporadas al repositorio
 
-La base etiquetada `v1.3.0` (`b9ab4ee`) incorpora imagen principal, catálogo público de Virtuosa Store, compras GTQ/USD y hotfix del scanner. Esa base contiene además la búsqueda asistida externa por código de barras para Agregar producto y su persistencia segura de imagen. Consulta el [índice](docs/README.md) y el [changelog](CHANGELOG.md). No hay todavía carrito, checkout ni pedidos web; landed cost sigue en [análisis pendiente](docs/modules/landed-cost.md) y desactivación/reactivación en [decisión 025](docs/11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial).
+La base etiquetada `v1.3.0` (`b9ab4ee`) incorpora imagen principal, catálogo público de Virtuosa Store, compras GTQ/USD y hotfix del scanner. Esa base contiene además la búsqueda asistida externa por código de barras para Agregar producto y su persistencia segura de imagen. Consulta el [índice](docs/README.md) y el [changelog](CHANGELOG.md). No hay todavía carrito, checkout ni pedidos web; landed cost sigue en [análisis pendiente](docs/modules/landed-cost.md) y la política de clientes/productos se actualiza en [decisión 025](docs/11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial).
 
 ## V1.4 — Experiencia de Virtuosa Store (publicada en v1.4.0; producción verificada)
 

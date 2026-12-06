@@ -234,7 +234,8 @@ public static class ImportacionTemporalProductosEndpoints
         var advertencias = new List<string>();
         if (input is null) return new(["Producto requerido."], []);
         if (string.IsNullOrWhiteSpace(input.Nombre)) errores.Add("Nombre requerido.");
-        if (input.Nombre?.Length > 200) errores.Add("Nombre demasiado largo.");
+        input=input with {EsCalzado=ResellManager.Application.Common.ValidacionProducto.EsCalzado(input.CategoriaId,categorias)};
+        errores.AddRange(ResellManager.Application.Common.ValidacionProducto.Errores(input));
         if (input.PrecioSugerido < 0) errores.Add("El precio sugerido no puede ser negativo.");
         var categoria = categorias.FirstOrDefault(x => x.Id == input.CategoriaId);
         if (categoria is null) errores.Add("Categoría inexistente.");
@@ -252,7 +253,7 @@ public static class ImportacionTemporalProductosEndpoints
             errores.Add("El código de barras ya está registrado.");
         if (!string.IsNullOrWhiteSpace(input.Nombre) && existentes.Any(x =>
             MismaDefinicion(new ProductoInput(x.CodigoBarras, x.Nombre, x.Descripcion, x.Marca, x.Modelo,
-                x.Color, x.Talla, x.PrecioSugerido, x.CategoriaId, x.ContenidoMl, x.PesoGramos, x.Presentacion), input)))
+                x.Color, x.Talla, x.PrecioSugerido, x.CategoriaId, x.ContenidoMl, x.PesoGramos, x.Presentacion) { EsCalzado=x.EsCalzado, TipoTalla=x.TipoTalla,TallaHombre=x.TallaHombre?.ToString(System.Globalization.CultureInfo.InvariantCulture),TallaMujer=x.TallaMujer?.ToString(System.Globalization.CultureInfo.InvariantCulture) }, input)))
             errores.Add("Ya existe un producto con el mismo nombre y los mismos datos de variante.");
         else if (!string.IsNullOrWhiteSpace(input.Nombre) && existentes.Any(x =>
             string.Equals(x.Nombre.Trim(), input.Nombre.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -270,7 +271,8 @@ public static class ImportacionTemporalProductosEndpoints
 
     private static bool MismaDefinicion(ProductoInput a, ProductoInput b) =>
         MismoTexto(a.Nombre, b.Nombre) && MismoTexto(a.Marca, b.Marca) && MismoTexto(a.Modelo, b.Modelo) &&
-        MismoTexto(a.Color, b.Color) && MismoTexto(a.Talla, b.Talla) && MismoTexto(a.Presentacion, b.Presentacion) &&
+        MismoTexto(a.Color, b.Color) && MismoTexto(a.EsCalzado ? ResellManager.Application.Common.TallasCalzado.Normalizar(a.Talla) : a.Talla, b.EsCalzado ? ResellManager.Application.Common.TallasCalzado.Normalizar(b.Talla) : b.Talla) && MismoTexto(a.Presentacion, b.Presentacion) &&
+        a.EsCalzado == b.EsCalzado && a.TipoTalla == b.TipoTalla && MismoTexto(ResellManager.Application.Common.TallasCalzado.Normalizar(a.TallaHombre),ResellManager.Application.Common.TallasCalzado.Normalizar(b.TallaHombre)) && MismoTexto(ResellManager.Application.Common.TallasCalzado.Normalizar(a.TallaMujer),ResellManager.Application.Common.TallasCalzado.Normalizar(b.TallaMujer)) &&
         a.ContenidoMl == b.ContenidoMl && a.PesoGramos == b.PesoGramos;
 
     // El límite también se aplica sin Content-Length y con TestServer, antes de leer o

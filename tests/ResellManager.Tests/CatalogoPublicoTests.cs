@@ -265,7 +265,7 @@ public sealed class CatalogoPublicoTests
         AssertCampos(listado, "Id", "Nombre", "CategoriaId", "Categoria", "PrecioPublico", "TieneImagenPrincipal", "Disponible", "Marca", "CategoriaPadreId", "CategoriaPadreNombre");
         AssertCampos(detalle, "Id", "Nombre", "Descripcion", "Marca", "Modelo", "Color", "Talla",
             "ContenidoMl", "PesoGramos", "Presentacion", "CategoriaId", "Categoria", "PrecioPublico",
-            "TieneImagenPrincipal", "Disponible", "Imagenes", "CodigoInterno", "Variantes");
+            "TieneImagenPrincipal", "Disponible", "Imagenes", "CodigoInterno", "Variantes", "EsCalzado", "TipoTalla", "TallaHombre", "TallaMujer");
     }
 
     private static void AssertCampos(JsonElement producto, params string[] permitidos) =>

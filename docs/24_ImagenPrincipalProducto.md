@@ -146,3 +146,11 @@ Se generaron 124 miniaturas existentes sin fallos y se verificó la idempotencia
 y conservación de originales. La confirmación posterior del responsable cierra
 el hotfix; evidencia y límites en el
 [registro de producción](deployment/produccion-hotfix-productos-20261022.md).
+
+## Sustitución por selección — v1.6.0 en rama
+
+[Gestión de productos](modules/gestion-productos-v1-6.md) reutiliza este
+almacenamiento para sustituir únicamente la portada de cada producto seleccionado,
+conservando secundarias, miniaturas y referencias compartidas. El lote de base de
+datos es atómico; los archivos nuevos sin referencias se compensan ante fallos.
+Archivar conserva imágenes y el borrado excepcional limpia solo referencias huérfanas.

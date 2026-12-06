@@ -153,6 +153,9 @@ public sealed partial class ProductoConImagenService
             esperado = edicion.Value with { ImagenPrincipalRuta = producto.ImagenPrincipalRuta };
             idsEsperados = finales.Select(x => x.Id).ToArray();
             await db.SaveChangesAsync(ct);
+            // La galería también incrementa el token del agregado. La recuperación de un
+            // commit confirmado sin respuesta debe comparar la versión realmente escrita.
+            esperado = esperado with { Version = producto.Version };
             await transaccion.CommitAsync(ct);
             persistida = true;
             return await productos.ObtenerPorIdAsync(id, ct);

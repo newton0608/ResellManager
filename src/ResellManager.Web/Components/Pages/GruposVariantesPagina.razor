@@ -1,0 +1,201 @@
+@page "/productos/grupos"
+@rendermode InteractiveServer
+@inject IGrupoVariantesService Grupos
+@inject IProductoOperacionesService Productos
+@inject ICategoriaService CategoriasService
+<PageTitle>Grupos de variantes | ResellManager</PageTitle>
+<div class="min-w-0 space-y-5">
+    <h1 class="text-3xl font-bold">Grupos de variantes</h1>
+    <a class="ui-button border-ui-control bg-white" href="/productos">Volver a productos</a>
+    @if(Error is not null){<p role="alert" class="text-ui-danger">@Error</p>}
+    @if(Aviso is not null){<p role="status">@Aviso</p>}
+    @if(Contadores is not null){<p role="status">Global activos: @Contadores.ProductosActivos productos · @Contadores.ConGrupo con grupo · @Contadores.SinGrupo sin grupo · @Contadores.Grupos grupos con miembros activos.</p>}
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Administración de variantes">
+        <button class="ui-button border-ui-control bg-white" aria-pressed="@(Pestana==0)" disabled="@Ocupado" @onclick="()=>CambiarPestana(0)">Grupos</button>
+        <button class="ui-button border-ui-control bg-white" aria-pressed="@(Pestana==1)" disabled="@Ocupado" @onclick="()=>CambiarPestana(1)">Sin grupo</button>
+        <button class="ui-button border-ui-control bg-white" aria-pressed="@(Pestana==2)" disabled="@Ocupado" @onclick="()=>CambiarPestana(2)">Con grupo</button>
+    </div>
+    <section class="ui-card grid gap-3 p-4">
+        <label>Buscar nombre, código, marca, modelo o grupo <input class="ui-input" @bind="TerminoGrupo" disabled="@Ocupado" /></label>
+        <label>Categoría <select class="ui-input" @bind="CategoriaFiltro" disabled="@Ocupado"><option value="">Todas</option>@foreach(var c in Categorias){<option value="@c.Id">@CategoriaPresentacion.Etiqueta(c)</option>}</select></label>
+        <label><input type="checkbox" @bind="ArchivadosFiltro" disabled="@Ocupado" /> Ver solo archivados (consulta de membresía)</label>
+        <div class="flex flex-wrap gap-2"><button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="BuscarAdministracion">Buscar</button><button class="ui-button bg-ui-accent text-white" disabled="@Ocupado" @onclick="Nuevo">Crear grupo desde selección</button></div>
+        @if(Pestana==0)
+        {
+            <ul class="m-0 grid list-none gap-2 p-0">@foreach(var g in Listado){<li @key="g.Id"><button class="ui-button w-full justify-between border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Abrir(g.Id)">@g.Nombre · @g.Miembros miembros</button></li>}</ul>
+            @if(HayMas){<button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="MasGrupos">Cargar más grupos</button>}
+        }
+        else
+        {
+            <p role="status">@Explorados.Count productos cargados · @Candidatos.Count seleccionados. Los contadores globales mantienen su alcance activo.</p>
+            <ul class="m-0 grid list-none gap-3 p-0">
+            @foreach(var m in Explorados)
+            {
+                var p=m.Producto;
+                <li class="flex min-w-0 flex-wrap items-start gap-3" @key="p.Id">
+                    <span class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas"><ImagenProducto ProductoId="p.Id" Referencia="@p.ImagenPrincipalRuta" Nombre="@p.Nombre" Miniatura="true" Ancho="56" Alto="56" /></span>
+                    <div class="min-w-0 flex-1 break-words">
+                        @if(Pestana==1&&!p.Archivado){<label><input type="checkbox" checked="@Candidatos.ContainsKey(p.Id)" disabled="@Ocupado" @onchange="()=>ElegirCandidato(p)" /> Seleccionar</label>}
+                        <a href="/productos/@p.Id">@p.Nombre</a> · @p.CodigoInterno · @p.Marca · @p.Modelo · @p.TallaVisible · @p.Color · @ProductoPresentacion.PrecioSugerido(p.PrecioSugerido) · Existencias: @m.Existencias
+                        @if(m.GrupoId is {} id){<p>Grupo: @m.NombreGrupo <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Abrir(id)">Editar grupo</button></p>}
+                    </div>
+                </li>
+            }
+            </ul>
+            @if(CursorExplorar is not null){<button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="MasExploracion">Cargar más productos</button>}
+            @if(Pestana==1&&!ArchivadosAplicados)
+            {
+                <div class="flex flex-wrap gap-2"><button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="ElegirPagina">Seleccionar página</button><button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Candidatos.Clear()">Ninguno</button><button class="ui-button bg-ui-accent text-white" disabled="@(Ocupado||Candidatos.Count==0)" @onclick="CrearConCandidatos">Crear grupo con selección</button></div>
+                <label>Buscar grupo destino <input class="ui-input" @bind="TerminoDestino" disabled="@Ocupado" /></label><button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="BuscarDestinos">Buscar destino</button>
+                <label>Grupo existente <select class="ui-input" @bind="Destino" disabled="@Ocupado"><option value="">Selecciona un grupo</option>@foreach(var g in Destinos){<option value="@g.Id">@g.Nombre · @g.Miembros miembros</option>}</select></label>
+                <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado||Candidatos.Count==0||Destino is null)" @onclick="IncorporarDestino">Revisar incorporación a grupo existente</button>
+            }
+        }
+    </section>
+    @if(Editando)
+    {
+        <section class="ui-card grid gap-4 p-4">
+            <h2 class="text-xl font-semibold">@(Actual is null ? "Nuevo grupo" : "Editar grupo")</h2>
+            <label>Nombre del grupo <input class="ui-input" maxlength="150" @bind="Nombre" disabled="@Ocupado" /></label>
+            <p role="status">@Miembros.Count miembros seleccionados. Guardar aplica esta lista completa; retirar un miembro no elimina el producto.</p>
+            <ul class="m-0 grid max-h-96 list-none gap-3 overflow-y-auto p-0">
+                @foreach(var p in Miembros.Values)
+                {
+                    <li class="flex min-w-0 flex-wrap items-center gap-3" @key="p.Id">
+                        <span class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas"><ImagenProducto ProductoId="p.Id" Referencia="@p.ImagenPrincipalRuta" Nombre="@p.Nombre" Miniatura="true" Ancho="56" Alto="56" /></span>
+                        <span class="min-w-0 flex-1 break-words"><a href="/productos/@p.Id">@p.Nombre</a> · @p.CodigoInterno · @p.TallaVisible · @p.Color · @(p.Archivado ? "Archivado" : "Activo")</span>
+                        <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Miembros.Remove(p.Id)">Retirar del grupo</button>
+                        @if(!p.Archivado){<a class="ui-button border-ui-control bg-white" href="/productos/@p.Id/agregar-variante">Agregar variante</a>}
+                    </li>
+                }
+            </ul>
+            <label>Buscar miembros por nombre, código, marca o modelo <input class="ui-input" @bind="TerminoProducto" disabled="@Ocupado" /></label>
+            <div class="flex flex-wrap gap-2">
+                <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="BuscarProductos">Buscar productos</button>
+                <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado||Miembros.Count==0)" @onclick="Sugerir">Sugerir posibles miembros</button>
+                <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="SeleccionarResultados">Seleccionar resultados elegibles</button>
+                <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Miembros.Clear()">Ninguno</button>
+            </div>
+            <ul class="m-0 grid max-h-96 list-none gap-3 overflow-y-auto p-0">
+                @foreach(var p in Resultados)
+                {
+                    var otro=p.GrupoId.HasValue&&p.GrupoId!=Actual?.Id;
+                    <li class="flex min-w-0 items-start gap-3" @key="p.Id">
+                        <span class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas"><ImagenProducto ProductoId="p.Id" Referencia="@p.ImagenPrincipalRuta" Nombre="@p.Nombre" Miniatura="true" Ancho="56" Alto="56" /></span>
+                        <label class="min-w-0 break-words"><input type="checkbox" checked="@Miembros.ContainsKey(p.Id)" disabled="@(Ocupado||otro||p.Archivado)" @onchange="()=>Alternar(p)" /> @p.Nombre · @p.CodigoInterno · @p.Marca · @p.Modelo · @p.TallaVisible · @p.Color @(otro ? "· Pertenece a otro grupo; desvincula primero" : "")</label>
+                    </li>
+                }
+            </ul>
+            @if(Cursor is not null){<button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="MasProductos">Cargar más productos</button>}
+            <p>Las sugerencias no vinculan automáticamente. Revisa talla/color y confirma todos los miembros.</p>
+            <div class="flex flex-wrap gap-2">
+                <button class="ui-button bg-ui-accent text-white" disabled="@(Ocupado||Miembros.Count==0)" @onclick="()=>Confirmacion=1">Revisar y guardar grupo</button>
+                <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado||Miembros.Count==0||Miembros.Values.Any(x=>x.Archivado))" @onclick="()=>GestionAbierta=true">Precio o imagen de la selección</button>
+                @if(Actual is not null)
+                {
+                    <a class="ui-button border-ui-control bg-white" href="/productos/etiquetas?grupo=@Actual.Id">Preparar selección de etiquetas del grupo guardado</a>
+                    <button class="ui-button border-ui-danger bg-white" disabled="@Ocupado" @onclick="()=>Confirmacion=2">Disolver grupo</button>
+                }
+                <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="Cerrar">Cancelar edición</button>
+            </div>
+        </section>
+    }
+</div>
+@if(Confirmacion>0)
+{
+    <ConfirmacionOperacion Titulo="@(Confirmacion==2 ? "Disolver grupo" : "Confirmar miembros del grupo")" TextoConfirmar="Confirmar" TextoEditar="Cancelar" Ocupado="EnProceso" Error="@Error" OnEditar="()=>Confirmacion=0" OnConfirmar="Guardar">
+        <p>@(Confirmacion==2 ? "Se retirarán todos los vínculos. Los productos, sus nombres, imágenes, existencias e historial se conservan." : $"El grupo {Nombre} quedará con {Miembros.Count} miembros. Se retirarán los vínculos no seleccionados.")</p>
+        <ul>@foreach(var p in (Confirmacion==2&&Actual is not null?Actual.Miembros.Select(m=>m.Producto):Miembros.Values)){<li>@p.Nombre · @p.CodigoInterno · @p.TallaVisible · @p.Color</li>}</ul>
+    </ConfirmacionOperacion>
+}
+@if(GestionAbierta)
+{
+    <ProductoGestionDialogo SoloPrecioImagen="true" Productos="Miembros.Values.ToArray()" Guardado="GestionGuardada" Cancelar="()=>GestionAbierta=false" />
+}
+@code {
+    [SupplyParameterFromQuery(Name="productos")] public string? ProductosIniciales {get;set;}
+    private int Pestana;private int? CategoriaFiltro,CategoriaAdministracion;private bool ArchivadosFiltro,ArchivadosAplicados;
+    private ContadoresGruposDto? Contadores;private IReadOnlyList<CategoriaDto> Categorias=[];
+    private readonly List<MiembroVarianteDto> Explorados=[];private ProductoCursorDto? CursorExplorar;
+    private readonly Dictionary<int,ProductoDto> Candidatos=[];
+    private string TerminoDestino="";private Guid? Destino;private IReadOnlyList<GrupoResumenDto> Destinos=[];
+    private bool EnProceso,Editando,GestionAbierta;private int Confirmacion,Pagina;
+    private bool Ocupado=>EnProceso||Confirmacion>0||GestionAbierta;
+    private string ClaveGrupo=Guid.NewGuid().ToString("N");private string? UltimaSolicitud;
+    private string? Error,Aviso;private string AplicadoGrupo="",TerminoGrupo="",TerminoProducto="",AplicadoProducto="",Nombre="";
+    private bool HayMas;private GrupoEdicionDto? Actual;private ProductoCursorDto? Cursor;
+    private readonly List<GrupoResumenDto> Listado=[];private readonly List<ProductoDto> Resultados=[];
+    private readonly Dictionary<int,ProductoDto> Miembros=[];
+    protected override async Task OnInitializedAsync()
+    {
+        Categorias=await CategoriasService.ListarAsync();Contadores=(await Grupos.ContadoresAsync()).Value;await BuscarGrupos();
+        if(!string.IsNullOrWhiteSpace(ProductosIniciales))
+        {
+            var ids=new List<int>();foreach(var valor in ProductosIniciales.Split(',')){if(!int.TryParse(valor,out var id)||id<=0){Error="Selección inicial inválida.";return;}ids.Add(id);}
+            await Ejecutar(async()=>{var r=await Grupos.SeleccionAsync(ids);if(!r.IsSuccess){Error=r.ErrorMessage;return;}Actual=null;Editando=true;Miembros.Clear();foreach(var m in r.Value!)Miembros[m.Producto.Id]=m.Producto with {GrupoId=m.GrupoId};});
+        }
+    }
+    private Task BuscarGrupos()=>Ejecutar(async()=>{Pagina=0;AplicadoGrupo=TerminoGrupo;CategoriaAdministracion=CategoriaFiltro;ArchivadosAplicados=ArchivadosFiltro;Listado.Clear();await CargarGrupos();});
+    private Task MasGrupos()=>Ejecutar(async()=>{Pagina++;await CargarGrupos();});
+    private async Task CargarGrupos(){var r=await Grupos.ListarAsync(AplicadoGrupo,Pagina,CategoriaAdministracion,ArchivadosAplicados);if(!r.IsSuccess){Error=r.ErrorMessage;return;}HayMas=r.Value!.HayMas;foreach(var g in r.Value.Grupos)if(!Listado.Any(x=>x.Id==g.Id))Listado.Add(g);}
+    private async Task CambiarPestana(int pestana){if(Ocupado)return;Pestana=pestana;await BuscarAdministracion();}
+    private Task BuscarAdministracion()=>Pestana==0?BuscarGrupos():Ejecutar(async()=>{AplicadoGrupo=TerminoGrupo;CategoriaAdministracion=CategoriaFiltro;ArchivadosAplicados=ArchivadosFiltro;Explorados.Clear();CursorExplorar=null;Candidatos.Clear();await LeerExploracion();});
+    private Task MasExploracion()=>Ejecutar(LeerExploracion);
+    private async Task LeerExploracion(){var r=await Grupos.ExplorarAsync(new(Archivados:ArchivadosAplicados,ConGrupo:Pestana==2),AplicadoGrupo,CategoriaAdministracion,CursorExplorar);if(!r.IsSuccess){Error=r.ErrorMessage;return;}foreach(var m in r.Value!.Productos)if(!Explorados.Any(x=>x.Producto.Id==m.Producto.Id))Explorados.Add(m);CursorExplorar=r.Value.SiguienteCursor;}
+    private void ElegirCandidato(ProductoDto p){if(Ocupado||p.Archivado||p.GrupoId.HasValue)return;if(Candidatos.Remove(p.Id))return;if(Candidatos.Count>=500){Error="Máximo 500 productos seleccionados.";return;}Candidatos[p.Id]=p;}
+    private void ElegirPagina(){if(Ocupado)return;var nuevos=Explorados.Where(x=>!x.Producto.Archivado&&x.GrupoId is null&&!Candidatos.ContainsKey(x.Producto.Id)).ToArray();if(Candidatos.Count+nuevos.Length>500){Error="La página supera el máximo de 500; no se agregó.";return;}foreach(var m in nuevos)Candidatos[m.Producto.Id]=m.Producto;}
+    private void CrearConCandidatos(){if(Ocupado)return;Nuevo();foreach(var p in Candidatos.Values)Miembros[p.Id]=p;}
+    private Task BuscarDestinos()=>Ejecutar(async()=>{var r=await Grupos.ListarAsync(TerminoDestino);Error=r.ErrorMessage;if(r.IsSuccess)Destinos=r.Value!.Grupos;});
+    private Task IncorporarDestino()=>Ejecutar(async()=>{if(Destino is not {} id)return;if(!await CargarGrupo(id))return;if(Miembros.Count+Candidatos.Values.Count(p=>!Miembros.ContainsKey(p.Id))>500){Error="El grupo y la selección superan 500; no se incorporó ningún producto.";return;}foreach(var p in Candidatos.Values)Miembros.TryAdd(p.Id,p);Editando=true;Aviso="Revisa la lista completa y confirma Guardar grupo. Todavía no se modificó la membresía.";});
+    private void Nuevo(){if(Ocupado)return;Actual=null;Miembros.Clear();Resultados.Clear();Cursor=null;Nombre="";Editando=true;Error=null;Aviso=null;}
+    private void Cerrar(){if(Ocupado)return;Editando=false;Actual=null;Miembros.Clear();Resultados.Clear();}
+    private Task Abrir(Guid id)=>Ejecutar(async()=>{if(await CargarGrupo(id))Editando=true;});
+    private async Task<bool> CargarGrupo(Guid id){var r=await Grupos.ObtenerAsync(id);Error=r.ErrorMessage;if(!r.IsSuccess)return false;EstablecerGrupo(r.Value!);return true;}
+    private void EstablecerGrupo(GrupoEdicionDto grupo){Actual=grupo;Nombre=Actual!.Nombre;Miembros.Clear();foreach(var m in Actual.Miembros)Miembros[m.Producto.Id]=m.Producto;Resultados.Clear();Cursor=null;}
+    private Task BuscarProductos()=>Ejecutar(async()=>{AplicadoProducto=TerminoProducto;Resultados.Clear();Cursor=null;await CargarProductos();});
+    private Task MasProductos()=>Ejecutar(CargarProductos);
+    private async Task CargarProductos(){var r=await Productos.ListarAsync(new(),AplicadoProducto,cursor:Cursor);Cursor=r.SiguienteCursor;foreach(var p in r.Items)if(!Resultados.Any(x=>x.Id==p.Id))Resultados.Add(p);}
+    private void Alternar(ProductoDto p){if(Ocupado||p.Archivado||p.GrupoId.HasValue&&p.GrupoId!=Actual?.Id)return;if(Miembros.Remove(p.Id))return;if(Miembros.Count>=500){Error="Máximo 500 miembros; retira alguno antes de agregar.";return;}Miembros[p.Id]=p;}
+    private void SeleccionarResultados(){if(Ocupado)return;var nuevos=Resultados.Where(p=>!p.Archivado&&(!p.GrupoId.HasValue||p.GrupoId==Actual?.Id)&&!Miembros.ContainsKey(p.Id)).ToArray();if(Miembros.Count+nuevos.Length>500){Error="La selección supera 500 miembros. No se agregaron los resultados.";return;}foreach(var p in nuevos)Miembros[p.Id]=p;}
+    private Task Sugerir()=>Ejecutar(async()=>{var r=await Grupos.SugerirAsync(Miembros.Keys.First());Error=r.ErrorMessage;if(r.IsSuccess){Resultados.Clear();Resultados.AddRange(r.Value!.Select(x=>x.Producto with { GrupoId=x.GrupoId }));Cursor=null;}});
+    private async Task Guardar()
+    {
+        if(EnProceso)return;EnProceso=true;Error=null;var aplicado=false;
+        try
+        {
+            if(Confirmacion==2&&Actual is not null){var r=await Grupos.DisolverAsync(Actual.Id,Actual.Revision);if(!r.IsSuccess){Error=r.ErrorMessage;return;}Editando=false;Actual=null;Miembros.Clear();Aviso="Grupo disuelto; productos conservados.";}
+            else
+            {
+                var miembros=Miembros.Values.Select(p=>new ProductoSeleccion(p.Id,p.Version)).ToArray();
+                var solicitud=System.Text.Json.JsonSerializer.Serialize(new{Id=Actual?.Id,Revision=Actual?.Revision,Nombre,Miembros=miembros.OrderBy(p=>p.Id)});
+                if(UltimaSolicitud!=solicitud){ClaveGrupo=Guid.NewGuid().ToString("N");UltimaSolicitud=solicitud;}
+                var r=await Grupos.GuardarAsync(Actual?.Id,Actual?.Revision,Nombre,miembros,ClaveGrupo);
+                if(!r.IsSuccess){Error=r.ErrorMessage;return;}EstablecerGrupo(r.Value!);Aviso="Grupo guardado.";
+            }
+            aplicado=true;
+            Confirmacion=0;Candidatos.Clear();Explorados.Clear();CursorExplorar=null;Contadores=(await Grupos.ContadoresAsync()).Value;Pagina=0;Listado.Clear();await CargarGrupos();
+        }
+        catch{Error=aplicado?"La operación se aplicó. No pudimos refrescar los contadores; vuelve a buscar.":"No se confirmó la operación. Reintenta el mismo contenido antes de editar o recarga el grupo.";}
+        finally{EnProceso=false;}
+    }
+    private async Task GestionGuardada(ProductoGestionResultado r)
+    {
+        GestionAbierta=false;
+        await Ejecutar(async()=>
+        {
+            var seleccion=await Grupos.SeleccionAsync(Miembros.Keys.ToArray());
+            if(!seleccion.IsSuccess){Error="Operación aplicada. Recarga los miembros: "+seleccion.ErrorMessage;return;}
+            Miembros.Clear();foreach(var m in seleccion.Value!)Miembros[m.Producto.Id]=m.Producto with {GrupoId=m.GrupoId};
+            Resultados.Clear();Cursor=null;
+            if(Actual is not null)
+            {
+                var actual=await Grupos.ObtenerAsync(Actual.Id);
+                if(!actual.IsSuccess||actual.Value!.Nombre!=Actual.Nombre||!actual.Value.Miembros.OrderBy(m=>m.Producto.Id).Select(m=>(m.Producto.Id,m.Atributos)).SequenceEqual(Actual.Miembros.OrderBy(m=>m.Producto.Id).Select(m=>(m.Producto.Id,m.Atributos))))
+                {Error="Operación aplicada. La membresía o los atributos cambiaron durante la operación; recarga el grupo antes de guardar.";return;}
+                Actual=actual.Value;
+            }
+            Aviso="Operación aplicada; selección y edición del grupo conservadas.";
+        });
+    }
+    private async Task Ejecutar(Func<Task> accion){if(Ocupado)return;EnProceso=true;Error=null;try{await accion();}catch{Error="No pudimos completar la consulta. Reintenta.";}finally{EnProceso=false;}}
+}

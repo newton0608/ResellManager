@@ -92,6 +92,7 @@
                     return;
                 }
 
+                if (resultado.Value.Archivado) { ErrorCarga = "Producto archivado. Restáuralo explícitamente desde su detalle antes de editar."; return; }
                 Modelo = ProductoFormModel.FromDto(resultado.Value);
                 var galeria = await ProductoConImagenService.ObtenerGaleriaAsync(Id.Value);
                 if (!galeria.IsSuccess || galeria.Value is null)

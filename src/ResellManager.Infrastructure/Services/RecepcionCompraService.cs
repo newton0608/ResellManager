@@ -9,7 +9,7 @@ public sealed class RecepcionCompraService(ResellManagerDbContext db) : IRecepci
 {
     public async Task<IReadOnlyList<RecepcionCompraDto>> PendientesAsync(CancellationToken ct = default)
     {
-        var pendientes = db.UnidadesInventario.AsNoTracking()
+        var pendientes = db.UnidadesInventario.AsNoTracking().Where(x => !x.Producto.Archivado)
             .Where(x => x.Estado == EstadoUnidadInventario.Comprada || x.Estado == EstadoUnidadInventario.EnTransito);
         var unidades = await InventarioService.Query(pendientes.OrderBy(x => x.CodigoInterno)).ToListAsync(ct);
         var compras = await pendientes.Select(x => new { x.DetalleCompraId, x.DetalleCompra.CompraId,

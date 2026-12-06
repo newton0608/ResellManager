@@ -1,0 +1,97 @@
+@implements IDisposable
+@inject IGrupoVariantesService Grupos
+@inject ILogger<ProductosVistaAgrupada> Logger
+<section class="min-w-0 space-y-4" aria-label="Productos agrupados por modelo">
+    <p>Los grupos son maestros visuales. Cada variante conserva su precio, código y existencias. Los resultados incluyen el contexto de su grupo.</p>
+    @if(Error is not null){<p role="alert" class="text-ui-danger">@Error</p><button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Cargar(false)">Reintentar</button>}
+    @if(Aviso is not null){<p role="status">@Aviso</p>}
+    <p role="status">@Maestros.Count maestros cargados · @Seleccion.Count productos seleccionados</p>
+    @if(Seleccion.Count>0)
+    {
+        <button class="ui-button bg-ui-accent text-white" disabled="@Ocupado" @onclick="AbrirLote">Gestionar selección explícita</button>
+        <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Seleccion.Clear()">Limpiar selección</button>
+    }
+    <ul class="m-0 grid list-none gap-4 p-0">
+    @foreach(var maestro in Maestros)
+    {
+        <li class="ui-card grid min-w-0 gap-4 p-4" @key="maestro.Clave">
+            <div class="flex min-w-0 items-start gap-3">
+                <span class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas"><ImagenProducto ProductoId="maestro.Portada.Id" Referencia="@maestro.Portada.ImagenPrincipalRuta" Nombre="@maestro.Nombre" Miniatura="true" /></span>
+                <div class="min-w-0 break-words"><h2 class="m-0 text-xl font-semibold">@maestro.Nombre</h2><p>@maestro.Marca · @maestro.Categoria</p>
+                    <p>@Precio(maestro) · @maestro.Variantes variantes · @maestro.Existencias existencias disponibles</p>
+                    @if(maestro.Coincidencias!=maestro.Variantes){<p>@maestro.Coincidencias variantes coinciden con el filtro. El grupo completo se muestra como contexto.</p>}
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Expandir(maestro)">@(Expandidos.ContainsKey(maestro.Clave)?"Ocultar variantes":"Ver variantes y seleccionar")</button>
+                <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>AbrirIndividual(maestro.Portada)">Precio e imagen: revisar alcance</button>
+                <a class="ui-button border-ui-control bg-white" href="/productos/@maestro.Portada.Id">Detalle individual</a>
+                @if(!Filtros.Archivados)
+                {
+                    <a class="ui-button border-ui-control bg-white" href="/productos/@maestro.Portada.Id/agregar-variante">Agregar variante</a>
+                    @if(maestro.GrupoId is {} id){<a class="ui-button border-ui-control bg-white" href="/productos/etiquetas?grupo=@id">Seleccionar etiquetas</a>}
+                }
+            </div>
+            @if(Expandidos.TryGetValue(maestro.Clave,out var miembros))
+            {
+                <ul class="m-0 grid max-h-96 list-none gap-3 overflow-y-auto p-0">
+                @foreach(var m in miembros)
+                {
+                    var p=m.Producto;
+                    <li class="flex min-w-0 flex-wrap items-center gap-3" @key="p.Id">
+                        <span class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas"><ImagenProducto ProductoId="p.Id" Referencia="@p.ImagenPrincipalRuta" Nombre="@p.Nombre" Miniatura="true" Ancho="56" Alto="56" /></span>
+                        <label class="min-w-0 flex-1 break-words"><input type="checkbox" checked="@Seleccion.ContainsKey(p.Id)" disabled="@Ocupado" @onchange="()=>Alternar(p)" /> @p.Nombre · @p.CodigoInterno · @p.TallaVisible · @p.Color · @ProductoPresentacion.PrecioSugerido(p.PrecioSugerido) · Existencias: @m.Existencias</label>
+                        <a class="ui-button border-ui-control bg-white" href="/productos/@p.Id/editar">Editar individual</a>
+                    </li>
+                }
+                </ul>
+            }
+        </li>
+    }
+    </ul>
+    @if(HayMas){<button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Cargar(false)">Cargar más modelos</button>}
+    else if(!Cargando&&Error is null){<p role="status">Mostrando todos los maestros de estos filtros.</p>}
+</section>
+@if(Individual is not null){<ProductoGestionDialogo Individual="Individual" Guardado="Guardado" Cancelar="CancelarGestion" />}
+@if(LoteAbierto){<ProductoGestionDialogo Productos="Seleccion.Values.ToArray()" Guardado="Guardado" Cancelar="CancelarGestion" />}
+@code {
+    [Parameter] public EventCallback<ProductoGestionResultado> Actualizados {get;set;}
+    [Parameter] public EventCallback<bool> OcupadoChanged {get;set;}
+    [Parameter] public ProductoFiltros Filtros {get;set;}=new();
+    [Parameter] public string? Termino {get;set;}
+    [Parameter] public int? CategoriaId {get;set;}
+    private bool Cargando,LoteAbierto;private bool Ocupado=>Cargando||Individual is not null||LoteAbierto;
+    private readonly CancellationTokenSource Vida=new();private bool Descartado;
+    private string? Error,Aviso;private bool HayMas;private VistaAgrupadaCursor? Cursor;private ProductoDto? Individual;
+    private readonly List<MaestroVisualDto> Maestros=[];
+    private readonly Dictionary<string,IReadOnlyList<MiembroVarianteDto>> Expandidos=[];
+    private readonly Dictionary<int,ProductoDto> Seleccion=[];
+    protected override Task OnInitializedAsync()=>Cargar(true);
+    private static string Precio(MaestroVisualDto m)=>m.PrecioMinimo==m.PrecioMaximo?ProductoPresentacion.PrecioSugerido(m.PrecioMinimo):$"{ProductoPresentacion.PrecioSugerido(m.PrecioMinimo)} — {ProductoPresentacion.PrecioSugerido(m.PrecioMaximo)}";
+    private async Task Cargar(bool reiniciar)
+    {
+        if(Ocupado||Descartado)return;Cargando=true;Error=null;await OcupadoChanged.InvokeAsync(true);
+        if(reiniciar){Cursor=null;Maestros.Clear();Expandidos.Clear();Seleccion.Clear();}
+        try{var r=await Grupos.VistaAgrupadaAsync(Filtros,Termino,CategoriaId,Cursor,Vida.Token);if(Descartado)return;if(!r.IsSuccess){Error=r.ErrorMessage;return;}foreach(var m in r.Value!.Maestros)if(!Maestros.Any(x=>x.Clave==m.Clave))Maestros.Add(m);Cursor=r.Value.SiguienteCursor;HayMas=r.Value.HayMas;}
+        catch(OperationCanceledException)when(Descartado){}
+        catch(Exception ex){Logger.LogError(ex,"No se pudo leer la vista agrupada.");Error="No pudimos cargar los maestros. Reintenta; se conserva lo mostrado.";}
+        finally{Cargando=false;if(!Descartado)await OcupadoChanged.InvokeAsync(false);}
+    }
+    private async Task Expandir(MaestroVisualDto maestro)
+    {
+        if(Ocupado)return;if(Expandidos.Remove(maestro.Clave))return;Cargando=true;Error=null;await OcupadoChanged.InvokeAsync(true);
+        try
+        {
+            if(maestro.GrupoId is {} grupo){var r=await Grupos.ObtenerAsync(grupo,Vida.Token);if(!r.IsSuccess){Error=r.ErrorMessage;return;}Expandidos[maestro.Clave]=r.Value!.Miembros.Where(m=>m.Producto.Archivado==Filtros.Archivados).ToArray();}
+            else Expandidos[maestro.Clave]=[new(maestro.Portada,maestro.Existencias,maestro.Portada.TallaVisible??"",null)];
+        }
+        catch{Error="No pudimos cargar las variantes. Reintenta.";}
+        finally{Cargando=false;if(!Descartado)await OcupadoChanged.InvokeAsync(false);}
+    }
+    private void Alternar(ProductoDto p){if(Ocupado)return;if(Seleccion.Remove(p.Id))return;if(Seleccion.Count>=500){Error="Máximo 500 productos seleccionados.";return;}Seleccion[p.Id]=p;}
+    private async Task AbrirIndividual(ProductoDto p){if(Ocupado)return;Individual=p;await OcupadoChanged.InvokeAsync(true);}
+    private async Task AbrirLote(){if(Ocupado||Seleccion.Count==0)return;LoteAbierto=true;await OcupadoChanged.InvokeAsync(true);}
+    private async Task CancelarGestion(){Individual=null;LoteAbierto=false;await OcupadoChanged.InvokeAsync(false);}
+    private async Task Guardado(ProductoGestionResultado r){Individual=null;LoteAbierto=false;Seleccion.Clear();Aviso="Operación aplicada; selección limpia y maestros actualizados.";await Actualizados.InvokeAsync(r);await Cargar(true);}
+    public void Dispose(){Descartado=true;Vida.Cancel();Vida.Dispose();}
+}

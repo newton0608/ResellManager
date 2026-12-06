@@ -1,11 +1,16 @@
 using Microsoft.AspNetCore.Components.Forms;
 using System.ComponentModel.DataAnnotations;
 using ResellManager.Application.DTOs;
+using ResellManager.Application.Common;
+using ResellManager.Domain.Enums;
 
 namespace ResellManager.Web.Components.Productos;
 
 public sealed class ProductoFormModel : IValidatableObject
 {
+    public ProductoDto? Original {get;private set;}
+    public bool ConfirmarCambioTalla {get;set;}
+    public long? VersionEsperada { get; set; }
     public string? CodigoBarras { get; set; }
 
     [Required(ErrorMessage = "El nombre es obligatorio.")]
@@ -16,6 +21,17 @@ public sealed class ProductoFormModel : IValidatableObject
     public string? Modelo { get; set; }
     public string? Color { get; set; }
     public string? Talla { get; set; }
+    public bool EsCalzado { get; set; }
+    public TipoTallaCalzado TipoTalla { get; set; }
+    public string? TallaHombre { get; set; }
+    public string? TallaMujer { get; set; }
+    public void CambiarTipoTalla()
+    {
+        if (!EsCalzado) TipoTalla = TipoTallaCalzado.Convencional;
+        if (TipoTalla != TipoTallaCalzado.Convencional) Talla = null;
+        if (TipoTalla is not (TipoTallaCalzado.Hombre or TipoTallaCalzado.Unisex)) TallaHombre = null;
+        if (TipoTalla is not (TipoTallaCalzado.Mujer or TipoTallaCalzado.Unisex)) TallaMujer = null;
+    }
 
     // Valores y unidades usados solo en el formulario.
     public decimal? Volumen { get; set; }
@@ -46,18 +62,22 @@ public sealed class ProductoFormModel : IValidatableObject
 
     public void PrepararSeleccionCategoria(IReadOnlyList<CategoriaDto> categorias)
     {
+        ActualizarCalzado(categorias);
         var final = categorias.FirstOrDefault(x => x.Id == CategoriaId);
         CategoriaPrincipalId = final?.CategoriaPadreId ?? final?.Id ?? 0;
         SubcategoriaId = final?.CategoriaPadreId.HasValue == true ? final.Id : null;
     }
 
+    private IReadOnlyList<CategoriaDto> CategoriasActuales=[];
+    public void ActualizarCalzado(IReadOnlyList<CategoriaDto> categorias){CategoriasActuales=categorias;EsCalzado=ValidacionProducto.EsCalzado(CategoriaId,categorias);}
     public void SeleccionarCategoriaPrincipal()
     {
         SubcategoriaId = null;
         CategoriaId = CategoriaPrincipalId;
+        ActualizarCalzado(CategoriasActuales);
     }
 
-    public void SeleccionarSubcategoria() => CategoriaId = SubcategoriaId ?? CategoriaPrincipalId;
+    public void SeleccionarSubcategoria(){CategoriaId = SubcategoriaId ?? CategoriaPrincipalId;ActualizarCalzado(CategoriasActuales);}
     public string? ImagenPrincipalRuta { get; set; }
     public IBrowserFile? ImagenArchivo { get; set; }
     public bool EliminarImagenPrincipal { get; set; }
@@ -87,6 +107,10 @@ public sealed class ProductoFormModel : IValidatableObject
         return new GaleriaProductoEdicion(imagenes, Math.Max(0, Galeria.FindIndex(x => x.EsPortada)));
     }
 
+    public void PrepararNuevaVariante()
+    {
+        Original=null;VersionEsperada=null;CodigoBarras=null;ImagenPrincipalRuta=null;Talla=null;TallaHombre=null;TallaMujer=null;ConfirmarCambioTalla=false;
+    }
     public ProductoFormModel CrearInstantanea()
     {
         var copia = (ProductoFormModel)MemberwiseClone();
@@ -96,6 +120,8 @@ public sealed class ProductoFormModel : IValidatableObject
 
     public void Restaurar(ProductoFormModel anterior)
     {
+        Original=anterior.Original;ConfirmarCambioTalla=anterior.ConfirmarCambioTalla;
+        VersionEsperada = anterior.VersionEsperada;
         CodigoBarras = anterior.CodigoBarras;
         Nombre = anterior.Nombre;
         Descripcion = anterior.Descripcion;
@@ -103,6 +129,7 @@ public sealed class ProductoFormModel : IValidatableObject
         Modelo = anterior.Modelo;
         Color = anterior.Color;
         Talla = anterior.Talla;
+        EsCalzado = anterior.EsCalzado; TipoTalla = anterior.TipoTalla; TallaHombre = anterior.TallaHombre; TallaMujer = anterior.TallaMujer;
         Volumen = anterior.Volumen;
         VolumenUnidad = anterior.VolumenUnidad;
         Peso = anterior.Peso;
@@ -123,6 +150,8 @@ public sealed class ProductoFormModel : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        foreach(var error in ValidacionProducto.Errores(ToInput(),Original))
+            yield return new ValidationResult(error, error.Contains(": máximo",StringComparison.Ordinal)?[error.Split(':')[0]]:[nameof(Talla),nameof(TallaHombre),nameof(TallaMujer)]);
         if (Galeria.Count > 8)
             yield return new ValidationResult("Un producto admite hasta 8 fotografías en total.", [nameof(Galeria)]);
         if (Galeria.Count > 0 && Galeria.Count(x => x.EsPortada) != 1)
@@ -177,11 +206,12 @@ public sealed class ProductoFormModel : IValidatableObject
             ContenidoMl,
             PesoGramos,
             Presentacion,
-            CategoriaPrincipalId > 0 ? CategoriaPrincipalId : null);
+            CategoriaPrincipalId > 0 ? CategoriaPrincipalId : null) { ConfirmarCambioTalla=ConfirmarCambioTalla, VersionEsperada = VersionEsperada, EsCalzado = EsCalzado, TipoTalla = TipoTalla, TallaHombre = TallaHombre, TallaMujer = TallaMujer };
 
     public static ProductoFormModel FromDto(ProductoDto producto) =>
         new()
         {
+            Original=producto,VersionEsperada = producto.Version,
             CodigoBarras = producto.CodigoBarras,
             Nombre = producto.Nombre,
             Descripcion = producto.Descripcion,
@@ -189,6 +219,9 @@ public sealed class ProductoFormModel : IValidatableObject
             Modelo = producto.Modelo,
             Color = producto.Color,
             Talla = producto.Talla,
+            EsCalzado = producto.EsCalzado, TipoTalla = producto.TipoTalla,
+            TallaHombre = producto.TallaHombre is {} m ? TallasCalzado.Canonica(m) : null,
+            TallaMujer = producto.TallaMujer is {} w ? TallasCalzado.Canonica(w) : null,
             ContenidoMl = producto.ContenidoMl,
             PesoGramos = producto.PesoGramos,
             Presentacion = producto.Presentacion,

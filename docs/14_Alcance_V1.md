@@ -133,8 +133,9 @@ Los archivos se validan hasta 10 MB, se almacenan fuera de SQLite con ruta relat
 🟡 Evaluar en V2 una orquestación transaccional atómica para la creación conjunta de `Pedido` y `Venta`
 si el escenario multiusuario lo requiere; V1 conserva explícitamente las dos operaciones actuales.
 
-🟡 Eliminación o desactivación segura de clientes, productos y categorías, pendiente de reglas
-que preserven relaciones e historial.
+🟡 Eliminación o desactivación segura de clientes y categorías, pendiente de reglas
+que preserven relaciones e historial. Producto cuenta con [Gestión v1.6.0](modules/gestion-productos-v1-6.md)
+implementada en rama sin despliegue, con archivo/restauración y borrado excepcional.
 
 ## Pendiente de información del negocio
 

@@ -133,9 +133,9 @@ public sealed class PedidoService(ResellManagerDbContext db) : IPedidoService
         if (a.Any(x => x.Cantidad <= 0 || x.PrecioUnitario < 0))
             return "Cantidad o precio no válido.";
         var ids = a.Select(x => x.ProductoId).Distinct().ToArray();
-        return await db.Productos.CountAsync(x => ids.Contains(x.Id), ct) == ids.Length
+        return await db.Productos.CountAsync(x => ids.Contains(x.Id) && !x.Archivado, ct) == ids.Length
             ? null
-            : "Uno o más productos no existen.";
+            : "Uno o más productos no existen o están archivados.";
     }
 
     private static DetallePedido Map(DetallePedidoInput x) =>
@@ -196,6 +196,8 @@ public sealed class VentaService(ResellManagerDbContext db, ICuentaOperativa? ac
             return ServiceResult<VentaDto>.Failure(
                 "Un pedido cancelado no puede convertirse en venta."
             );
+        if (await db.DetallesPedido.AnyAsync(x => x.PedidoId == pedido.Id && x.Producto.Archivado, ct))
+            return ServiceResult<VentaDto>.Failure("El pedido incluye productos archivados. Restáuralos antes de registrar una venta.");
         if (pedido.Venta is not null)
             return ServiceResult<VentaDto>.Failure("El pedido ya tiene una venta.");
         if (await db.Ventas.AnyAsync(x => x.CodigoInterno == input.CodigoInterno.Trim(), ct))

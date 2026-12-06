@@ -95,3 +95,11 @@ La deuda, inventario disponible y utilidad no se sustituyen por métricas de con
 ## 7. Límites V1 / pendientes V2
 
 La [ampliación financiera y productos](modules/operaciones-financieras-y-productos.md), implementada en rama, añade registro atómico de Venta Directa, acceso autenticado y autorización puntual para costos, anulación completa CF y protección transaccional/concurrencia EF. Publica el código interno como referencia comercial y lo admite en el resolver local. La actualización del 29/11/2026 incorpora códigos cortos y alias históricos conforme a esta guía. El sistema general de roles, administración de usuarios, escalado distribuido, cambios/devoluciones adicionales, ecommerce e integraciones automáticas siguen fuera de alcance. La evidencia física anterior no certifica etiquetas nuevas.
+
+## Identificadores retirados — Gestión v1.6.0 en rama
+
+El borrado excepcional de un producto sin dependencias conserva su código interno
+en un registro inmutable sin FK al maestro. Las altas y los cambios de código de
+barras comprueban también este registro; no se reutilizan identificadores emitidos.
+Los alias existentes conservan su FK restrictiva y bloquean borrar el maestro.
+[Contrato de baja y restauración](modules/gestion-productos-v1-6.md).

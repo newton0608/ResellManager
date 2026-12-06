@@ -335,6 +335,11 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("TipoProducto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoriaPadreId");
@@ -437,6 +442,27 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProductoId");
 
                     b.ToTable("CodigosAnterioresProducto", (string)null);
+                });
+
+            modelBuilder.Entity("ResellManager.Domain.Entities.CodigoProductoRetirado", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RegistradoUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Codigo");
+
+                    b.ToTable("CodigosProductosRetirados");
                 });
 
             modelBuilder.Entity("ResellManager.Domain.Entities.ComandoFinanciero", b =>
@@ -986,6 +1012,11 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Archivado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("CategoriaId")
                         .HasColumnType("INTEGER");
 
@@ -1008,6 +1039,11 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                     b.Property<string>("Descripcion")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("EsCalzado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("ImagenPrincipalRuta")
                         .HasMaxLength(250)
@@ -1039,6 +1075,23 @@ namespace ResellManager.Infrastructure.Persistence.Migrations
                     b.Property<string>("Talla")
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("TallaHombre")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("TallaMujer")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TipoTalla")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0L);
 
                     b.HasKey("Id");
 

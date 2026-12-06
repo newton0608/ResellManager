@@ -26,6 +26,10 @@ el pedido técnico automáticamente. Las ventas son completas en sus artículos.
   una conserva las restantes. La persistencia y la revalidación siguen por unidad
   física, sin nueva política de selección/costo ni migración.
 
+## Productos archivados
+
+Registrar ventas nuevas rechaza productos archivados, sin ocultar sus datos financieros ni bloquear anulaciones históricas válidas. [Gestión v1.6.0 en rama](gestion-productos-v1-6.md).
+
 ## Dónde trabajar y validar
 
 [OperacionServices](../../src/ResellManager.Infrastructure/Services/OperacionServices.cs)

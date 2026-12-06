@@ -132,3 +132,10 @@ Recomendación de flujo: acordar requisitos → actualizar guía canónica y cri
 de aceptación → prompt corto con referencias → implementación y validación
 proporcional. El [índice](../README.md#separación-entre-documentación-y-ejecución)
 explica la separación vigente entre documentación y ejecución.
+
+Estado posterior del 05/12/2026: Producto implementa en rama [Gestión v1.6.0](../modules/gestion-productos-v1-6.md), con archivo/restauración y borrado excepcional sin dependencias. La nota de desactivación anterior conserva el estado histórico de esta auditoría; Cliente continúa pendiente.
+
+La ampliación local v1.6.0 de grupos, vistas, selección de variantes, calzado y
+límites se describe en el [contrato vigente](../modules/gestion-productos-v1-6.md)
+y en [su evidencia complementaria](gestion-productos-v1-6-ampliacion-20261205.md),
+sin reescribir las validaciones históricas anteriores.

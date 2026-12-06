@@ -1,0 +1,104 @@
+@inject IGrupoVariantesService Grupos
+@inject IEtiquetasService Etiquetas
+@using System.Globalization
+<ConfirmacionOperacion Titulo="Ver/agregar variantes" TextoConfirmar="Agregar selección al lote" TextoEditar="Cancelar" Ocupado="Ocupado" Error="@Error" OnConfirmar="Aceptar" OnEditar="CancelarSeleccion">
+    <h2 id="variantes-etiquetas-titulo" class="text-xl font-semibold">Ver/agregar variantes · @Grupo?.Nombre</h2>
+    <p>Solo el producto actual está seleccionado por defecto. Agregar variantes conserva las copias del lote y no prepara ni imprime etiquetas.</p>
+    @if (Error is not null) { <p role="alert" class="text-ui-danger">@Error</p> }
+    @if (Grupo is not null)
+    {
+        <div class="flex flex-wrap gap-2">
+            <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="Todo">Seleccionar todo disponible</button>
+            <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="TodoGrupo">Seleccionar todo el grupo (incluye agotados)</button>
+            <button class="ui-button border-ui-control bg-white" disabled="@Ocupado" @onclick="()=>Elegidos.Clear()">Ninguno</button>
+            <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Elegidos.Count==0)" @onclick="Existencias">Copias según existencias</button>
+        </div>
+        <p role="status">@Elegidos.Count variantes seleccionadas · agotados: selección manual y copias de 1 a 1000.</p>
+        <ul class="m-0 grid max-h-96 list-none gap-3 overflow-y-auto p-0">
+        @foreach (var m in Grupo.Miembros.Where(x=>!x.Producto.Archivado))
+        {
+            var p=m.Producto; var agregado=Existentes.ContainsKey(p.Id);
+            <li class="grid min-w-0 gap-2 rounded-xl border border-solid border-ui-border p-3" @key="p.Id">
+                <div class="flex min-w-0 items-start gap-3">
+                    <span class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas"><ImagenProducto ProductoId="p.Id" Referencia="@p.ImagenPrincipalRuta" Nombre="@p.Nombre" Miniatura="true" Ancho="56" Alto="56" /></span>
+                    <label class="min-w-0 break-words"><input type="checkbox" checked="@(agregado || Elegidos.Contains(p.Id))" disabled="@(Ocupado || agregado)" @onchange="()=>Alternar(p.Id)" /> @p.Nombre · @p.CodigoInterno · @m.Atributos<br />Existencias disponibles: @m.Existencias @(m.Existencias==0 ? "· Agotado" : "") @(agregado ? "· Ya está en el lote; conserva sus copias" : "")</label>
+                </div>
+                <label>Copias <input class="ui-input w-24" type="number" min="1" max="1000" step="1" value="@(agregado ? Existentes[p.Id] : Copias.GetValueOrDefault(p.Id,"1"))" disabled="@(Ocupado || agregado)" @oninput="e=>Copias[p.Id]=e.Value?.ToString()??string.Empty" /></label>
+            </li>
+        }
+        </ul>
+    }
+</ConfirmacionOperacion>
+@code {
+    [Parameter] public int CapacidadRestante {get;set;}=500;
+    [Parameter] public Guid GrupoId { get; set; }
+    [Parameter] public int? ActualId { get; set; }
+    [Parameter] public IReadOnlyDictionary<int,string> Existentes { get; set; } = new Dictionary<int,string>();
+    [Parameter] public EventCallback<IReadOnlyList<(ProductoDto Producto,int Copias)>> Agregar { get; set; }
+    [Parameter] public EventCallback Cancelar { get; set; }
+    private GrupoEdicionDto? Grupo;
+    private readonly HashSet<int> Elegidos=[];
+    private readonly Dictionary<int,string> Copias=[];
+    private string? Error;
+    private bool Ocupado;
+    protected override async Task OnInitializedAsync()
+    {
+        Ocupado=true;
+        try
+        {
+            var r=await Grupos.ObtenerAsync(GrupoId);Grupo=r.Value;Error=r.ErrorMessage;
+            if(Grupo is not null)
+            {
+                foreach(var m in Grupo.Miembros)Copias[m.Producto.Id]="1";
+                if(Grupo.Miembros.Any(x=>x.Producto.Id==ActualId&&!x.Producto.Archivado) && !Existentes.ContainsKey(ActualId!.Value))Elegidos.Add(ActualId.Value);
+            }
+        }
+        catch { Error="No pudimos cargar las variantes. Cierra y vuelve a abrir la selección."; }
+        finally { Ocupado=false; }
+    }
+    private Task CancelarSeleccion()=>Ocupado ? Task.CompletedTask : Cancelar.InvokeAsync();
+    private void Alternar(int id) { if(Ocupado||Existentes.ContainsKey(id))return;if(!Elegidos.Add(id))Elegidos.Remove(id); }
+    private void Todo()
+    {
+        if(Ocupado||Grupo is null)return;
+        foreach(var m in Grupo.Miembros.Where(x=>!x.Producto.Archivado && x.Existencias>0 && !Existentes.ContainsKey(x.Producto.Id)))Elegidos.Add(m.Producto.Id);
+    }
+    private void TodoGrupo()
+    {
+        if(Ocupado||Grupo is null)return;
+        foreach(var m in Grupo.Miembros.Where(x=>!x.Producto.Archivado&&!Existentes.ContainsKey(x.Producto.Id)))Elegidos.Add(m.Producto.Id);
+    }
+    private async Task Existencias()
+    {
+        if(Ocupado)return;Ocupado=true;
+        try
+        {
+            var r=await Etiquetas.CopiasPorExistenciasAsync(Elegidos.ToArray());Error=r.ErrorMessage;
+            if(r.IsSuccess) foreach(var c in r.Value!)Copias[c.ProductoId]=c.Copias.ToString(CultureInfo.InvariantCulture);
+            if(r.IsSuccess && r.Value!.Any(x=>x.Copias==0))Error="Hay variantes con cero existencias. Escribe copias manuales o quítalas de la selección.";
+        }
+        catch {Error="No pudimos consultar existencias. Conservamos la selección.";}
+        finally{Ocupado=false;}
+    }
+    private async Task Aceptar()
+    {
+        if(Ocupado || Grupo is null)return;
+        if(Elegidos.Count==0){Error="Selecciona al menos una variante nueva.";return;}
+        if(Elegidos.Count>CapacidadRestante){Error=$"El lote admite {CapacidadRestante} productos nuevos más. Reduce la selección; no se agregó ninguno.";return;}
+        Ocupado=true;Error=null;
+        try
+        {
+            var entradas=new List<CopiasEtiquetaInput>();
+            foreach(var id in Elegidos)
+            {
+                if(!int.TryParse(Copias[id],NumberStyles.None,CultureInfo.InvariantCulture,out var n)||n is <1 or >1000){Error="Escribe copias enteras entre 1 y 1000 por variante.";return;}
+                entradas.Add(new(id,n));
+            }
+            var r=await Grupos.ValidarEtiquetasAsync(new(Grupo.Id,Grupo.Revision,entradas));
+            if(!r.IsSuccess){Error=r.ErrorMessage;return;}
+            await Agregar.InvokeAsync(r.Value!.Select(x=>(x.Producto,entradas.Single(v=>v.ProductoId==x.Producto.Id).Copias)).ToArray());
+        }
+        catch{Error="No se agregó la selección. Revisa el grupo antes de reintentar.";}
+        finally{Ocupado=false;}
+    }
+}

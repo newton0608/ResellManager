@@ -2,9 +2,32 @@
 
 Las fechas siguientes corresponden a creación de tags; no son fechas exactas de despliegue. Las GitHub Releases pueden publicarse después usando esos mismos tags, por lo que la fecha de una Release tampoco debe confundirse con la fecha de despliegue.
 
+## v1.6.0 — Gestión de productos (sin publicar)
+
+- Precio e imagen principal desde un producto: alcance seguro individual, grupo
+  activo o subconjunto explícito, con revisión de afectados y conservación de galería.
+- Selección múltiple en listado para precio, portada, archivo o borrado de errores
+  sin dependencias; restauración desde archivados y exclusión de operaciones nuevas
+  y catálogo público, conservando historial financiero y códigos emitidos.
+- Lotes atómicos, revisión de elegibilidad, versiones e idempotencia; auditoría de
+  precios, compensación de imágenes y miniaturas con limpieza por referencias.
+- Gestión centralizada de grupos con pestañas y conteos globales, selección de
+  miembros, sugerencias sin vínculo automático, renombrado y disolución segura.
+- Vista cotidiana individual/agrupada, contexto de variantes bajo filtros,
+  miniaturas existentes y precios comunes o rango sin sincronización implícita.
+- Selección de variantes desde Etiquetas con copias independientes, deduplicación,
+  agotados manuales, cancelación segura y revalidación sin impresión automática.
+- Alta de varias variantes desde un producto, sin copiar stock/historial/código
+  comercial; copia opcional de galería con compensación y códigos internos nuevos.
+- Tallas de calzado convencional/hombre/mujer/unisex con dos campos decimales
+  exactos y presentación M6/W8, taxonomía estable validada por servidor y búsqueda
+  por ambas tallas. Límites con contadores y conservación explícita de históricos.
+- Migraciones aditivas y pruebas SQLite de integridad, concurrencia y regresión.
+  [Contrato y límites de aceptación](docs/modules/gestion-productos-v1-6.md).
+
 ## Unreleased
 
-Sin cambios pendientes de release.
+Gestión de productos v1.6.0 está implementada en rama y descrita arriba; todavía sin publicar.
 
 ## v1.5.1 — tag del 04/12/2026 UTC (03/12/2026 en Guatemala)
 

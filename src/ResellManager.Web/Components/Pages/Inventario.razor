@@ -116,7 +116,7 @@
                     var siguienteEstado = InventarioPresentacion.SiguienteEstadoManual(unidad);
                     <li class="inventory-card ui-card grid min-w-0 gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto]">
                         <div class="grid min-w-0 content-start gap-2">
-                            <h3 class="m-0 text-base font-semibold leading-6 text-ui-ink [overflow-wrap:anywhere]">@unidad.Producto</h3>
+                            <h3 class="m-0 text-base font-semibold leading-6 text-ui-ink [overflow-wrap:anywhere]">@unidad.Producto · @unidad.TallaVisible</h3>
                             <span class="max-w-full font-mono text-xs leading-5 text-ui-muted [overflow-wrap:anywhere]">@unidad.CodigoInterno</span>
                             <p class="m-0 text-xs leading-5 text-ui-muted [overflow-wrap:anywhere]">Producto @unidad.CodigoProducto</p>
                             <div class="grid justify-items-start gap-1">

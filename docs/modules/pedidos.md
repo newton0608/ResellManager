@@ -19,6 +19,10 @@ reserva de unidad; no existe una entidad Apartado ni una segunda reserva.
 - Pedido Completado termina sin reservas; la venta libera también las unidades
   sustituidas conservando su estado físico.
 
+## Productos archivados
+
+Crear pedidos o añadir detalles rechaza productos archivados; los pedidos y cancelaciones históricos conservan sus datos. [Gestión v1.6.0 en rama](gestion-productos-v1-6.md).
+
 ## Dónde trabajar y validar
 
 [PedidoService](../../src/ResellManager.Infrastructure/Services/OperacionServices.cs)

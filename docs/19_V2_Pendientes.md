@@ -211,11 +211,24 @@ Evaluar e implementar según necesidad real:
 
 Estas operaciones deben respetar reservas, inventario, ventas existentes y estados terminales.
 
+## Variantes y calzado v1.6.0
+
+Implementados en rama, sin despliegue: administración centralizada, vista agrupada
+cotidiana, altas de variantes y selección de impresión por talla/color, con
+miniaturas existentes. Calzado estructurado, taxonomía de categoría validada en
+servidor, límites de caracteres y compatibilidad histórica tienen contrato en
+[Gestión de productos](modules/gestion-productos-v1-6.md). El QA visual y la
+aceptación física siguen pendientes; no se da por completada V2 en conjunto.
+
 ## Desactivación segura de clientes y productos
 
-**Decisión de dirección aceptada; implementación pendiente.** Clientes y productos no se eliminan físicamente desde la aplicación, tengan o no historial; la operación prevista siempre es desactivación/reactivación, según [decisión 025](11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial). No existe estado activo en las entidades actuales.
+**Producto implementado en rama v1.6.0, sin despliegue; Cliente pendiente.**
+La revisión de la [decisión 025](11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial)
+permite archivo/restauración y borrado excepcional de productos sin dependencias.
+[Contrato vigente y límites de QA](modules/gestion-productos-v1-6.md). Cliente
+conserva pendiente la desactivación/reactivación, sin baja física desde la aplicación.
 
-Falta definir el tratamiento de deuda, reservas u operaciones activas, qué operaciones admiten maestros inactivos, búsquedas/listados, efecto público e inventario, y reglas exactas de reactivación.
+Para Cliente falta definir el tratamiento de deuda y operaciones activas, búsquedas/listados, operaciones nuevas y reglas exactas de reactivación. Producto se rige por el contrato enlazado.
 
 ## Evolución futura del canal Web
 

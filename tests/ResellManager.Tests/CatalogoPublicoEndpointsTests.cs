@@ -44,7 +44,7 @@ public sealed class CatalogoPublicoEndpointsTests : PruebaWebAislada
         using var jsonDetalle = JsonDocument.Parse(contenido);
         AssertCampos(jsonDetalle.RootElement, "id", "nombre", "descripcion", "marca", "modelo",
             "color", "talla", "contenidoMl", "pesoGramos", "presentacion", "categoriaId",
-            "categoria", "precioPublico", "tieneImagenPrincipal", "disponible", "imagenes", "codigoInterno", "variantes");
+            "categoria", "precioPublico", "tieneImagenPrincipal", "disponible", "imagenes", "codigoInterno", "variantes", "esCalzado", "tipoTalla", "tallaHombre", "tallaMujer");
         foreach (var datoPrivado in new[] { "PRIVADO", "7501234567890", "COM-",
             "74.12", escenario.RutaImagen!, factory.RutaImagenes, factory.RutaBaseDatos })
             Assert.DoesNotContain(datoPrivado, contenido);

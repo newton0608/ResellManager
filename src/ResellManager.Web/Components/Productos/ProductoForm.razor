@@ -30,8 +30,9 @@
                 <h2 class="m-0 text-xl font-semibold tracking-tight text-ui-ink" id="producto-datos-titulo">Datos del producto</h2>
                 <div class="grid min-w-0 gap-2">
                     <label class="text-sm font-medium" for="producto-nombre">Nombre <span aria-hidden="true">*</span></label>
-                    <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-nombre-validacion" aria-required="true" id="producto-nombre" @bind-Value="Modelo.Nombre" autocomplete="off" />
+                    <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-nombre-validacion" aria-required="true" id="producto-nombre" @bind-Value="Modelo.Nombre" @oninput="e=>Modelo.Nombre=e.Value?.ToString()??string.Empty" autocomplete="off" />
                     <div class="empty:hidden" id="producto-nombre-validacion"><ValidationMessage For="() => Modelo.Nombre" /></div>
+                        <ContadorProducto Campo="Nombre" Valor="@Modelo.Nombre" Limite="150" Original="@Modelo.Original?.Nombre" />
                 </div>
 
                 <div class="grid min-w-0 gap-2">
@@ -114,23 +115,24 @@
                 <div class="grid min-w-0 gap-5 sm:grid-cols-2">
                     <div class="grid min-w-0 content-start gap-2">
                         <label class="text-sm font-medium" for="producto-marca">Marca</label>
-                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-marca-validacion" id="producto-marca" @bind-Value="Modelo.Marca" autocomplete="off" />
+                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-marca-validacion" id="producto-marca" @bind-Value="Modelo.Marca" @oninput="e=>Modelo.Marca=e.Value?.ToString()" autocomplete="off" />
                         <div class="empty:hidden" id="producto-marca-validacion"><ValidationMessage For="() => Modelo.Marca" /></div>
+                        <ContadorProducto Campo="Marca" Valor="@Modelo.Marca" Limite="60" Original="@Modelo.Original?.Marca" />
                     </div>
                     <div class="grid min-w-0 content-start gap-2">
                         <label class="text-sm font-medium" for="producto-modelo">Modelo</label>
-                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-modelo-validacion" id="producto-modelo" @bind-Value="Modelo.Modelo" autocomplete="off" />
+                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-modelo-validacion" id="producto-modelo" @bind-Value="Modelo.Modelo" @oninput="e=>Modelo.Modelo=e.Value?.ToString()" autocomplete="off" />
                         <div class="empty:hidden" id="producto-modelo-validacion"><ValidationMessage For="() => Modelo.Modelo" /></div>
+                        <ContadorProducto Campo="Modelo" Valor="@Modelo.Modelo" Limite="80" Original="@Modelo.Original?.Modelo" />
                     </div>
                     <div class="grid min-w-0 content-start gap-2">
                         <label class="text-sm font-medium" for="producto-color">Color</label>
-                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-color-validacion" id="producto-color" @bind-Value="Modelo.Color" autocomplete="off" />
+                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-color-validacion" id="producto-color" @bind-Value="Modelo.Color" @oninput="e=>Modelo.Color=e.Value?.ToString()" autocomplete="off" />
                         <div class="empty:hidden" id="producto-color-validacion"><ValidationMessage For="() => Modelo.Color" /></div>
+                        <ContadorProducto Campo="Color" Valor="@Modelo.Color" Limite="40" Original="@Modelo.Original?.Color" />
                     </div>
                     <div class="grid min-w-0 content-start gap-2">
-                        <label class="text-sm font-medium" for="producto-talla">Talla</label>
-                        <InputText class="ui-input" disabled="@Guardando" aria-describedby="producto-talla-validacion" id="producto-talla" @bind-Value="Modelo.Talla" autocomplete="off" />
-                        <div class="empty:hidden" id="producto-talla-validacion"><ValidationMessage For="() => Modelo.Talla" /></div>
+                        <TallaProductoEditor Modelo="Modelo" Deshabilitado="Guardando" />
                     </div>
                 </div>
             </section>
@@ -188,6 +190,8 @@
                 <p class="m-0 text-sm leading-6 text-ui-muted" id="producto-medidas-ayuda">Indica volumen o peso, nunca ambos. Deja la medida vacía para habilitar la otra.</p>
             </section>
 
+            @if (MostrarImagenes)
+            {
             <section class="ui-card grid min-w-0 gap-4 p-5 sm:p-6" aria-labelledby="producto-imagen-titulo">
                 <div class="space-y-1">
                     <h2 class="m-0 text-xl font-semibold tracking-tight text-ui-ink" id="producto-imagen-titulo">Fotografías del producto</h2>
@@ -275,14 +279,15 @@
                     <p class="mensaje-error rounded-2xl border border-solid border-ui-danger/20 bg-ui-danger/5 px-4 py-3 text-sm leading-6 text-ui-danger" role="alert">@ErrorImagen</p>
                 }
             </section>
+            }
         </div>
     </div>
-
+    @CamposAdicionales
     <p class="m-0 px-1 text-sm leading-6 text-ui-muted"><span aria-hidden="true">*</span> Campos obligatorios</p>
 
     <div class="ui-card grid gap-3 p-4 sm:flex sm:items-center sm:justify-end sm:p-5">
         <button class="ui-button bg-ui-accent text-white hover:bg-ui-accent-hover" type="submit" disabled="@(!PuedeGuardar)">
-            @(Guardando ? "Guardando..." : "Guardar producto")
+            @(Guardando ? "Guardando..." : TextoGuardar)
         </button>
         @if (OnCancelar.HasDelegate)
         {
@@ -321,6 +326,9 @@
     [Parameter]
     public string? ErrorMessage { get; set; }
 
+    [Parameter] public bool MostrarImagenes { get; set; } = true;
+    [Parameter] public string TextoGuardar { get; set; } = "Guardar producto";
+    [Parameter] public RenderFragment? CamposAdicionales { get; set; }
     [Parameter, EditorRequired]
     public EventCallback<ProductoFormModel> OnGuardar { get; set; }
 

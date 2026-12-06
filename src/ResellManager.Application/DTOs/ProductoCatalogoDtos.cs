@@ -32,4 +32,10 @@ public sealed record ProductoCatalogoDetalleDto(
     bool TieneImagenPrincipal,
     bool Disponible,
     IReadOnlyList<ImagenCatalogoDto>? Imagenes = null,
-    string? CodigoInterno = null, IReadOnlyList<VarianteDto>? Variantes = null);
+    string? CodigoInterno = null, IReadOnlyList<VarianteDto>? Variantes = null)
+{
+    public bool EsCalzado { get; init; }
+    public ResellManager.Domain.Enums.TipoTallaCalzado TipoTalla { get; init; }
+    public decimal? TallaHombre { get; init; }
+    public decimal? TallaMujer { get; init; }
+}

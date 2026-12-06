@@ -38,6 +38,13 @@
                 <li class="min-w-0" @key="producto.Id">
                     <button class="ui-button grid w-full min-w-0 justify-stretch gap-1 border-ui-border bg-white text-left text-ui-ink [overflow-wrap:anywhere] hover:border-ui-accent hover:bg-ui-accent/5 focus-visible:border-ui-accent focus-visible:bg-ui-accent/5"
                             type="button" disabled="@Deshabilitado" @onclick="() => SeleccionarAsync(producto)">
+                        @if (MostrarMiniaturas)
+                        {
+                            <span class="flex size-14 items-center justify-center overflow-hidden rounded-xl bg-ui-canvas">
+                                <ImagenProducto ProductoId="producto.Id" Referencia="@producto.ImagenPrincipalRuta" Nombre="@producto.Nombre" Miniatura="true" Ancho="56" Alto="56" />
+                            </span>
+                        }
+                        <span>@producto.TallaVisible · @producto.Color · @producto.Marca · @producto.Modelo</span>
                         <strong class="min-w-0 text-sm font-semibold leading-6">@producto.Nombre</strong>
                         @if (!string.IsNullOrWhiteSpace(producto.CodigoBarras))
                         {
@@ -61,6 +68,7 @@
 
 @code {
     private const int Limite = 12;
+    [Parameter] public bool MostrarMiniaturas { get; set; }
     [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
     [Parameter] public ProductoDto? Seleccionado { get; set; }
     [Parameter] public bool Deshabilitado { get; set; }

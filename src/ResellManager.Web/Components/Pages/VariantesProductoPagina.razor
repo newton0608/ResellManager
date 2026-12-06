@@ -8,7 +8,7 @@
     @if(Producto is not null)
     {
         <p>@Producto.Nombre · @Producto.CodigoInterno</p>
-        <p>Color: @Producto.Color · Talla: @Producto.Talla · Presentación: @Producto.Presentacion. Los datos maestros se editan desde la ficha.</p>
+        <p>Color: @Producto.Color · Talla: @Producto.TallaVisible · Presentación: @Producto.Presentacion. Los datos maestros se editan desde la ficha.</p>
         <a class="ui-button border-ui-control bg-white" href="/productos/@Id">Volver al producto</a>
         @if(Error is not null){<p role="alert" class="text-ui-danger">@Error</p>}
         <section class="ui-card grid gap-4 p-5">

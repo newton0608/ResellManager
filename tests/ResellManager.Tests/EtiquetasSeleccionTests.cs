@@ -217,6 +217,43 @@ public sealed class EtiquetasSeleccionTests
         await t.Db.SaveChangesAsync();return t;
     }
 
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task Variantes_DesdeBusquedaOScanner_SeleccionParcialCompleta_Cancelar_DeduplicarSinImprimir(bool scanner)
+    {
+        await using var t=await Datos();using var a=new GruposVariantesGestionTests.Archivos();
+        t.Producto.Talla="S";t.Producto.ImagenPrincipalRuta="productos/1/portada.webp";
+        var b=await t.CrearProductoAsync("PRO-000002");b.Talla="M";b.Nombre=t.Producto.Nombre;
+        var c=await t.CrearProductoAsync("PRO-000003");c.Talla="L";c.Nombre=t.Producto.Nombre;await t.Db.SaveChangesAsync();
+        await t.CrearUnidadDisponibleAsync("COM-SELECCION");
+        var grupos=GruposVariantesGestionTests.Servicio(t.Db,a.Storage);
+        var ps=await t.Db.Productos.AsNoTracking().Select(p=>new ProductoSeleccion(p.Id,p.Version)).ToArrayAsync();
+        var g=(await grupos.GuardarAsync(null,null,"Tallas",ps)).Value!;
+        await using var v=await Vista.Crear(t);
+        if(scanner)await v.Detectar("PRO-000001");
+        else {await v.PickerAsync("CambiarTextoAsync",new ChangeEventArgs{Value="misa"});Assert.Contains("/miniatura?v=",await v.Html());await v.PickerAsync("SeleccionarAsync",(await new ProductoService(t.Db).ObtenerPorIdAsync(t.Producto.Id)).Value!);}
+        Assert.Contains("Ver/agregar variantes",await v.Html());Assert.DoesNotContain("copias-etiqueta-1",await v.Html());
+        await v.PaginaAsync("AbrirVariantes",g.Id);Assert.Equal(new[]{t.Producto.Id},SelectorCampo<HashSet<int>>(v.Selector,"Elegidos"));
+        await v.SelectorAsync("Todo");Assert.Equal(new[]{t.Producto.Id},SelectorCampo<HashSet<int>>(v.Selector,"Elegidos"));
+        await v.SelectorAsync("TodoGrupo");Assert.Equal(3,SelectorCampo<HashSet<int>>(v.Selector,"Elegidos").Count);
+        Assert.Contains("Existencias disponibles: 0",await v.Html());
+        await v.SelectorAsync("CancelarSeleccion");Assert.Empty(v.Campo<List<ProductoDto>>("Filas"));Assert.NotNull(v.Campo<ProductoDto?>("Seleccionado"));
+        await v.PaginaAsync("Agregar");await v.Copias(t.Producto.Id,"7");
+        await v.Detectar("PRO-000001");await v.PaginaAsync("AbrirVariantes",g.Id);
+        await v.SelectorAsync("Alternar",b.Id);SelectorCampo<Dictionary<int,string>>(v.Selector,"Copias")[b.Id]="3";
+        await v.SelectorAsync("Aceptar");Assert.Contains("Total de etiquetas: 10",await v.Html());Assert.Equal("7",v.Campo<Dictionary<int,string>>("Copias")[t.Producto.Id]);
+        Assert.NotNull(v.Campo<ProductoDto?>("Seleccionado"));Assert.Empty(await t.Db.LotesEtiquetas.ToListAsync());
+        Assert.Equal(2,v.Campo<List<ProductoDto>>("Filas").Count);Assert.Single(await t.Db.UnidadesInventario.ToListAsync());
+    }
+    [Fact]
+    public async Task SinGrupo_NoMuestraAccionContextual_ConMiniaturaFallback()
+    {
+        await using var t=await Datos();await using var v=await Vista.Crear(t);await v.Detectar("PRO-000001");
+        Assert.DoesNotContain("Ver/agregar variantes",await v.Html());
+        await v.PickerAsync("CambiarTextoAsync",new ChangeEventArgs{Value="misa"});Assert.Contains("Sin imagen",await v.Html());
+    }
+
+    private static T SelectorCampo<T>(object selector,string nombre)=>(T)selector.GetType().GetField(nombre,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(selector)!;
     private sealed class Vista : IAsyncDisposable
     {
         private readonly Activador activador=new();
@@ -224,6 +261,7 @@ public sealed class EtiquetasSeleccionTests
         private readonly Renderizador renderer;
         private HtmlRootComponent raiz;
         public ProductoBuscador Picker=>activador.Picker;
+        public SeleccionVariantesDialogo Selector=>activador.Selector;
         public EtiquetasControladas Servicio { get; }
         private Vista(TestDatabase t)
         {
@@ -234,6 +272,8 @@ public sealed class EtiquetasSeleccionTests
                 .AddSingleton<IComponentActivator>(activador).AddSingleton<IJSRuntime,JSInerte>()
                 .AddSingleton<NavigationManager>(new Navegacion()).AddSingleton<IProductoService>(productos)
                 .AddSingleton<IConsultaProductoCodigoBarras>(productos)
+                .AddSingleton<IGrupoVariantesService>(GruposVariantesGestionTests.Servicio(t.Db,
+                    new ResellManager.Infrastructure.Storage.AlmacenamientoImagenesProductoLocal(Microsoft.Extensions.Options.Options.Create(new ResellManager.Infrastructure.Storage.AlmacenamientoImagenesProductoOptions {DirectorioBase=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"etiquetas-lectura")}),Microsoft.Extensions.Logging.Abstractions.NullLogger<ResellManager.Infrastructure.Storage.AlmacenamientoImagenesProductoLocal>.Instance)))
                 .AddSingleton<IEtiquetasService>(Servicio)
                 .BuildServiceProvider();
             renderer=new(servicios,servicios.GetRequiredService<ILoggerFactory>());
@@ -247,6 +287,7 @@ public sealed class EtiquetasSeleccionTests
         private Task Invocar(object componente,string metodo,params object[] args)=>renderer.Dispatcher.InvokeAsync(async()=>{if(Call(componente,metodo,args) is Task task)await task;Call(componente,"StateHasChanged");});
         public Task PaginaAsync(string metodo,params object[] args)=>Invocar(activador.Pagina,metodo,args);
         public Task PickerAsync(string metodo,params object[] args)=>Invocar(Picker,metodo,args);
+        public Task SelectorAsync(string metodo,params object[] args)=>Invocar(activador.Selector,metodo,args);
         public Task ScannerAsync(string metodo,params object[] args)=>Invocar(activador.Scanner,metodo,args);
         public Task ImpresoraAsync(string metodo,params object[] args)=>Invocar(activador.Impresora,metodo,args);
         public T Campo<T>(string nombre)=>(T)typeof(EtiquetasPagina).GetField(nombre,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(activador.Pagina)!;
@@ -265,11 +306,11 @@ public sealed class EtiquetasSeleccionTests
 #pragma warning restore BL0006
     private sealed class Activador:IComponentActivator
     {
-        public EtiquetasPagina Pagina=null!;public ProductoBuscador Picker=null!;public BarcodeScanner Scanner=null!;public ImpresoraEtiquetasB1 Impresora=null!;
+        public SeleccionVariantesDialogo Selector=null!;public EtiquetasPagina Pagina=null!;public ProductoBuscador Picker=null!;public BarcodeScanner Scanner=null!;public ImpresoraEtiquetasB1 Impresora=null!;
         public IComponent CreateInstance(Type tipo)
         {
             var c=(IComponent)Activator.CreateInstance(tipo)!;
-            if(c is EtiquetasPagina p)Pagina=p;if(c is ProductoBuscador b)Picker=b;if(c is BarcodeScanner s)Scanner=s;if(c is ImpresoraEtiquetasB1 i)Impresora=i;return c;
+            if(c is SeleccionVariantesDialogo v)Selector=v;if(c is EtiquetasPagina p)Pagina=p;if(c is ProductoBuscador b)Picker=b;if(c is BarcodeScanner s)Scanner=s;if(c is ImpresoraEtiquetasB1 i)Impresora=i;return c;
         }
     }
     private sealed class EtiquetasControladas(IEtiquetasService real):IEtiquetasService

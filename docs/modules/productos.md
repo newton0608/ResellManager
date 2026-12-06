@@ -37,11 +37,13 @@ Categoría es un maestro configurable, no un enum.
   antes de aplicar datos y guardado manual. **Implementado en Agregar producto y en el alta asistida explícita
   desde el scanner de Nueva compra**; ese consumidor se documenta en el
   [contrato operativo](scanner-operativo-v2-1.md).
-- No existe estado activo ni desactivación/reactivación de Producto. La política
-  acordada es no eliminar físicamente productos desde la aplicación, tengan o no
-  historial: siempre se prevé **Desactivar / Reactivar**. La
-  [decisión 025](../11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial)
-  todavía no está implementada. Quitar la imagen no equivale a borrar Producto.
+- [Gestión v1.6.0](gestion-productos-v1-6.md): implementada en rama, sin despliegue.
+  Precio/portada individual, grupo o selección explícita; lotes arbitrarios,
+  archivo/restauración y borrado excepcional sin dependencias. Incluye gestión
+  centralizada/vista agrupada, alta de variantes, calzado estructurado con taxonomía
+  de categoría y límites de captura, selección en Etiquetas y miniaturas existentes. Sustituye para
+  Producto la política pendiente de la decisión 025; Clientes no cambia.
+
 
 ## Ampliación implementada en rama de trabajo
 

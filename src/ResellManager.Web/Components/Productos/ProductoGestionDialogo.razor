@@ -1,0 +1,209 @@
+@inject IProductoGestionService Gestion
+@inject ILogger<ProductoGestionDialogo> Logger
+
+<ConfirmacionOperacion Titulo="Gestionar productos" TextoEditar="@(Revision is null ? "Cancelar" : "Volver a editar")"
+                       TextoConfirmar="@(Revision is null ? "Revisar alcance" : $"Confirmar {NombreAccion} · {Seleccion.Count} productos")"
+                       Ocupado="Ocupado" Error="@Error" OnEditar="Volver" OnConfirmar="Continuar">
+    @if (Cargando)
+    {
+        <p role="status">Cargando miembros del grupo…</p>
+    }
+    else
+    {
+        @if (Individual is not null)
+        {
+            <div class="flex h-64 items-center justify-center rounded-xl bg-ui-canvas">
+                <ImagenProducto ProductoId="Individual.Id" Nombre="@Individual.Nombre" Referencia="@Individual.ImagenPrincipalRuta"
+                                Ancho="640" Alto="640" Clase="block h-64 w-full object-contain" />
+            </div>
+            <h3 class="font-semibold">@Individual.Nombre</h3>
+            <p class="break-all">@Individual.CodigoInterno · @Individual.CodigoBarras</p>
+        }
+        <fieldset disabled="@(Ocupado || Revision is not null)" class="grid min-w-0 gap-3 border-0 p-0">
+            <label class="grid min-w-0 gap-1">Operación
+                <select class="ui-input" @bind="Accion">
+                    @if (!SoloArchivados)
+                    {
+                        <option value="@AccionProducto.Precio">Cambiar precio</option>
+                        <option value="@AccionProducto.ImagenPrincipal">Sustituir imagen principal</option>
+                        @if(!SoloPrecioImagen){<option value="@AccionProducto.Archivar">Archivar</option>}
+                    }
+                    else
+                    {
+                        <option value="@AccionProducto.Restaurar">Restaurar</option>
+                    }
+                    @if(!SoloPrecioImagen){<option value="@AccionProducto.Eliminar">Eliminar definitivamente</option>}
+                </select>
+            </label>
+            @if (Individual is not null && Miembros.Count > 1 && Accion is AccionProducto.Precio or AccionProducto.ImagenPrincipal)
+            {
+                <label class="grid min-w-0 gap-1">Alcance
+                    <select class="ui-input" value="@Alcance" @onchange="CambiarAlcance">
+                        <option value="solo">Solo este producto (predeterminado)</option>
+                        <option value="grupo">Todo el grupo de variantes activas</option>
+                        <option value="seleccion">Seleccionar miembros del grupo</option>
+                    </select>
+                </label>
+                @if (Alcance == "seleccion")
+                {
+                    @foreach (var p in Miembros)
+                    {
+                        <label class="flex min-w-0 items-start gap-2">
+                            <input type="checkbox" checked="@Seleccion.Contains(p.Id)" @onchange="() => Alternar(p.Id)" />
+                            <span class="min-w-0 break-words">@p.Nombre · @p.CodigoInterno · Color: @(p.Color ?? "—") · Talla: @(p.TallaVisible ?? "—") · @PrecioActual(p)</span>
+                        </label>
+                    }
+                }
+            }
+            @if (Accion == AccionProducto.Precio)
+            {
+                <label class="grid min-w-0 gap-1">Precio de venta Q <input class="ui-input text-xl" type="number" inputmode="decimal" min="0" step="0.01" @bind="Precio" /></label>
+                <p class="m-0">Q0 se mostrará como «Consultar precio». Las ventas y pedidos históricos conservan sus precios.</p>
+            }
+            @if (Accion == AccionProducto.ImagenPrincipal)
+            {
+                <label class="grid min-w-0 gap-1">Nueva imagen principal <InputFile class="block w-full min-w-0 max-w-full" OnChange="ElegirImagen" accept="image/jpeg,image/png,image/webp" /></label>
+                @if (ContenidoImagen is not null)
+                {
+                    <img src="@VistaImagen" alt="Nueva portada seleccionada" class="mx-auto block h-64 max-w-full object-contain" />
+                }
+                <p class="m-0">Sustituye únicamente la imagen principal de cada seleccionado. Conserva las fotografías secundarias y genera miniaturas. El color no determina la selección.</p>
+            }
+        </fieldset>
+        @if (Revision is null)
+        {
+            <p class="font-semibold" role="status">@Seleccion.Count productos seleccionados</p>
+            <ul class="m-0 grid min-w-0 gap-2 pl-5">
+                @foreach (var p in Afectados)
+                {
+                    <li class="min-w-0 break-words [overflow-wrap:anywhere]">@p.Nombre · @p.CodigoInterno · Color: @(p.Color ?? "—") · Talla: @(p.TallaVisible ?? "—") · @PrecioActual(p)</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p class="font-semibold">Revisión: @NombreAccion sobre @Revision.Count productos</p>
+            <p>Se aplicará todo el lote o ninguno. Solo se modificarán los productos mostrados; no se crea sincronización permanente.</p>
+            @if (Accion == AccionProducto.Precio) { <p>Nuevo precio: @(Precio == 0 ? "Consultar precio (Q0)" : ProductoPresentacion.PrecioSugerido(Precio))</p> }
+            @if (Accion == AccionProducto.Eliminar) { <p class="font-semibold text-ui-danger">El borrado es definitivo. Los productos con historial o dependencias deben archivarse.</p> }
+            @if (Accion == AccionProducto.Archivar) { <p>Se ocultarán del catálogo y las operaciones nuevas. Su historial y fotografías se conservarán. Podrás restaurarlos explícitamente.</p> }
+            <ul class="m-0 grid min-w-0 gap-3 pl-5">
+                @foreach (var fila in Revision)
+                {
+                    <li class="min-w-0 break-words [overflow-wrap:anywhere]">
+                        @if (Accion == AccionProducto.ImagenPrincipal)
+                        {
+                            <div class="flex min-w-0 items-center gap-3">
+                                <div class="size-20 shrink-0 overflow-hidden rounded-xl">
+                                    <ImagenProducto ProductoId="fila.Producto.Id" Referencia="@fila.Producto.ImagenPrincipalRuta" Nombre="@fila.Producto.Nombre" Miniatura="true" />
+                                </div>
+                                <span>Imagen principal actual · se sustituye; las secundarias se conservan.</span>
+                            </div>
+                        }
+                        <strong>@fila.Producto.Nombre · @fila.Producto.CodigoInterno</strong><br />
+                        Color: @(fila.Producto.Color ?? "—") · Talla: @(fila.Producto.TallaVisible ?? "—") · @PrecioActual(fila.Producto)<br />
+                        <span class="@(fila.Elegible ? "text-ui-muted" : "text-ui-danger")">@fila.Motivo</span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</ConfirmacionOperacion>
+
+@code {
+    [Parameter] public bool SoloPrecioImagen { get; set; }
+    [Parameter] public ProductoDto? Individual { get; set; }
+    [Parameter] public IReadOnlyList<ProductoDto> Productos { get; set; } = [];
+    [Parameter] public AccionProducto Inicial { get; set; } = AccionProducto.Precio;
+    [Parameter] public EventCallback<ProductoGestionResultado> Guardado { get; set; }
+    [Parameter] public EventCallback Cancelar { get; set; }
+    private IReadOnlyList<ProductoDto> Miembros = [];
+    private HashSet<int> Seleccion = [];
+    private IReadOnlyList<ProductoElegibilidad>? Revision;
+    private AccionProducto accion;
+    private AccionProducto Accion
+    {
+        get => accion;
+        set { accion = value; if (Individual is not null && value is not (AccionProducto.Precio or AccionProducto.ImagenPrincipal)) { Alcance = "solo"; Seleccion = [Individual.Id]; } }
+    }
+    private decimal Precio;
+    private bool Ocupado, Cargando;
+    private string? Error;
+    private string Clave = Guid.NewGuid().ToString("N");
+    private string Alcance = "solo";
+    private byte[]? ContenidoImagen;
+    private string? VistaImagen;
+    private bool SoloArchivados => Individual?.Archivado ?? Productos.All(x => x.Archivado);
+    private IEnumerable<ProductoDto> Afectados => Miembros.Where(p => Seleccion.Contains(p.Id));
+    private string NombreAccion => Accion switch { AccionProducto.Precio => "cambio de precio", AccionProducto.ImagenPrincipal => "sustitución de portada", AccionProducto.Archivar => "archivo", AccionProducto.Restaurar => "restauración", _ => "borrado definitivo" };
+    private static string PrecioActual(ProductoDto p) => p.PrecioSugerido == 0 ? "Consultar precio (Q0)" : ProductoPresentacion.PrecioSugerido(p.PrecioSugerido);
+
+    protected override async Task OnInitializedAsync()
+    {
+        accion = SoloArchivados ? AccionProducto.Restaurar : Inicial;
+        Miembros = Individual is null ? Productos : [Individual];
+        Seleccion = Miembros.Select(x => x.Id).ToHashSet();
+        Precio = Individual?.PrecioSugerido ?? 0;
+        if (Individual is null) return;
+        Ocupado = Cargando = true;
+        try
+        {
+            var r = await Gestion.AlcanceAsync(Individual.Id);
+            if (r.IsSuccess) Miembros = r.Value!;
+            else Error = r.ErrorMessage;
+        }
+        catch (Exception ex) { Logger.LogError(ex, "No se pudo cargar el alcance del producto."); Error = "No se pudo cargar el grupo. Cierra y reintenta."; }
+        finally { Ocupado = Cargando = false; }
+    }
+    private void CambiarAlcance(ChangeEventArgs e)
+    {
+        Alcance = e.Value?.ToString() ?? "solo";
+        Seleccion = Alcance == "grupo" ? Miembros.Where(x => !x.Archivado).Select(x => x.Id).ToHashSet() : [Individual!.Id];
+    }
+    private void Alternar(int id) { if (!Seleccion.Add(id)) Seleccion.Remove(id); }
+    private async Task ElegirImagen(InputFileChangeEventArgs e)
+    {
+        if (Ocupado || Revision is not null) return;
+        ContenidoImagen = null; VistaImagen = null; Error = null; Ocupado = true;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(ResellManager.Infrastructure.Storage.AlmacenamientoImagenesProductoLocal.TamanoMaximoBytes);
+            using var memoria = new MemoryStream(); await stream.CopyToAsync(memoria); ContenidoImagen = memoria.ToArray();
+            // Sólo vista previa; el servidor vuelve a validar, orientar y procesar el contenido real.
+            VistaImagen = "data:" + e.File.ContentType + ";base64," + Convert.ToBase64String(ContenidoImagen);
+        }
+        catch (Exception ex) { Logger.LogWarning(ex, "No se pudo preparar la fotografía seleccionada."); Error = "No se pudo leer la imagen. Revisa su formato y tamaño."; }
+        finally { Ocupado = false; }
+    }
+    private async Task Volver()
+    {
+        if (Ocupado) return;
+        if (Revision is null) await Cancelar.InvokeAsync();
+        else { Revision = null; Error = null; Clave = Guid.NewGuid().ToString("N"); }
+    }
+    private async Task Continuar()
+    {
+        if (Ocupado || Cargando) return;
+        Ocupado = true; Error = null;
+        try
+        {
+            if (Revision is null)
+            {
+                if (Seleccion.Count is < 1 or > 500) { Error = "Selecciona entre 1 y 500 productos."; return; }
+                if (Accion == AccionProducto.Precio && (Precio < 0 || decimal.Round(Precio, 2) != Precio)) { Error = "Introduce Q0 o mayor, con hasta dos decimales."; return; }
+                if (Accion == AccionProducto.ImagenPrincipal && ContenidoImagen is null) { Error = "Selecciona la nueva imagen principal."; return; }
+                var r = await Gestion.RevisarAsync(Seleccion.Order().ToArray(), Accion);
+                if (r.IsSuccess) Revision = r.Value!; else Error = r.ErrorMessage;
+                return;
+            }
+            if (Revision.Any(x => !x.Elegible)) { Error = "Hay productos bloqueados. Vuelve a editar la selección; no se modificó ninguno."; return; }
+            await using var imagen = Accion == AccionProducto.ImagenPrincipal && ContenidoImagen is not null ? new MemoryStream(ContenidoImagen, false) : null;
+            var resultado = await Gestion.AplicarAsync(Revision.Select(x => new ProductoSeleccion(x.Producto.Id, x.Producto.Version)).ToArray(),
+                Accion, Accion == AccionProducto.Precio ? Precio : null, imagen, Clave);
+            if (resultado.IsSuccess) await Guardado.InvokeAsync(resultado.Value!);
+            else Error = resultado.ErrorMessage;
+        }
+        catch (Exception ex) { Logger.LogError(ex, "No se pudo confirmar la gestión de productos."); Error = "No se confirmó el resultado. Reintenta la misma operación para recuperar su resultado sin duplicados."; }
+        finally { Ocupado = false; }
+    }
+}

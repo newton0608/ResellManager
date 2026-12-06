@@ -14,7 +14,7 @@ internal static class AtributosEtiquetas
         {
             if(!string.IsNullOrWhiteSpace(valor))valores.TryAdd(clave,(nombre,valor.Trim()));
         }
-        Agregar("color","Color",producto.Color);Agregar("talla","Talla",producto.Talla);
+        Agregar("color","Color",producto.Color);Agregar("talla","Talla",ResellManager.Application.Common.TallasCalzado.Mostrar(producto));
         Agregar("capacidad","Capacidad",producto.ContenidoMl is {} ml?ml.ToString("0.################",CultureInfo.InvariantCulture)+" ml":null);
         Agregar("peso","Peso",producto.PesoGramos is {} gramos?gramos.ToString("0.################",CultureInfo.InvariantCulture)+" g":null);
         Agregar("presentacion","Presentación",producto.Presentacion);

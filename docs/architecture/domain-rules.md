@@ -104,6 +104,10 @@ La ampliación del 22/11/2026 está implementada en rama, sin despliegue: [opera
 ## Producto, precios y utilidad
 
 - `Producto` describe el tipo de artículo y puede tener muchas unidades físicas.
+- El archivo conserva historial y bloquea operaciones nuevas; existencias, reservas
+  y pedidos pendientes bloquean la baja. Solo se elimina un error sin dependencias.
+  Alcance, estados terminales, concurrencia y restauración en
+  [Gestión v1.6.0](../modules/gestion-productos-v1-6.md), implementada en rama sin despliegue.
 - `Producto.PrecioSugerido` debe ser mayor o igual que cero y es solo referencia/default para captura.
 - `DetalleVenta.PrecioFinal` es el precio real y puede ser menor, igual o mayor que `PrecioSugerido`.
 - El costo no pertenece al producto. Compra, unidad y venta distinguen costo conocido/desconocido; la venta conserva su snapshot original. Las notas inmutables permiten una consulta revisada con corte explícito, sin sobrescribir hechos históricos.

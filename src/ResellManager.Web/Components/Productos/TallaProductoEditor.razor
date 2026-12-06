@@ -1,0 +1,53 @@
+@using ResellManager.Domain.Enums
+<div class="grid min-w-0 gap-3">
+    <p>Regla de la categoría: @(Modelo.EsCalzado?"Calzado: talla numérica":"Talla alfanumérica opcional")</p>
+    @if (Modelo.EsCalzado)
+    {
+        <label>Tipo de talla
+            <select class="ui-input" value="@Modelo.TipoTalla" @onchange="CambiarTipo" disabled="@Deshabilitado">
+                <option value="@TipoTallaCalzado.Convencional">Convencional</option><option value="@TipoTallaCalzado.Hombre">Hombre</option><option value="@TipoTallaCalzado.Mujer">Mujer</option><option value="@TipoTallaCalzado.Unisex">Unisex: un par, dos tallas</option>
+            </select>
+        </label>
+        <p class="m-0 text-sm text-ui-muted">Números positivos con hasta un decimal: 6 o 5.5 (también 5,5). Sin M/W ni conversiones automáticas.</p>
+    }
+    @if (Modelo.TipoTalla == TipoTallaCalzado.Convencional)
+    {
+        <label for="producto-talla">Talla convencional</label>
+        <InputText id="producto-talla" @oninput="e=>Modelo.Talla=e.Value?.ToString()" class="ui-input" inputmode="@(Modelo.EsCalzado ? "decimal" : "text")" @bind-Value="Modelo.Talla" disabled="@Deshabilitado" />
+    }
+    @if (Modelo.TipoTalla is TipoTallaCalzado.Hombre or TipoTallaCalzado.Unisex)
+    {
+        <label>Talla hombre <InputText class="ui-input" inputmode="decimal" @bind-Value="Modelo.TallaHombre" disabled="@Deshabilitado" /></label>
+    }
+    @if (Modelo.TipoTalla is TipoTallaCalzado.Mujer or TipoTallaCalzado.Unisex)
+    {
+        <label>Talla mujer <InputText class="ui-input" inputmode="decimal" @bind-Value="Modelo.TallaMujer" disabled="@Deshabilitado" /></label>
+    }
+    @if(!Modelo.EsCalzado&&Modelo.TipoTalla!=TipoTallaCalzado.Convencional)
+    {<p role="alert">La categoría no admite tallas de calzado. Los valores se conservan: revisa la categoría o confirma una corrección.</p><button type="button" class="ui-button border-ui-control bg-white" disabled="@Deshabilitado" @onclick="()=>Solicitar(TipoTallaCalzado.Convencional)">Cambiar a talla convencional</button>}
+    @if(Modelo.Original is {} anterior&&anterior.CategoriaId!=Modelo.CategoriaId)
+    {<label><input type="checkbox" @bind="Modelo.ConfirmarCambioTalla" disabled="@Deshabilitado" /> Confirmo la corrección de talla al cambiar categoría. Talla anterior: @anterior.TallaVisible</label>}
+    @if(!Modelo.EsCalzado){<ContadorProducto Campo="Talla" Valor="@Modelo.Talla" Limite="15" Original="@Modelo.Original?.Talla" />}
+    <ValidationMessage For="() => Modelo.Talla" /><ValidationMessage For="() => Modelo.TallaHombre" /><ValidationMessage For="() => Modelo.TallaMujer" />
+</div>
+@if(Pendiente is not null)
+{
+    <ConfirmacionOperacion Titulo="Cambiar tipo de talla" TextoConfirmar="Confirmar cambio de campos" TextoEditar="Conservar talla" OnConfirmar="Confirmar" OnEditar="()=>Pendiente=null">
+        <p>Se cambiarán los campos de talla del borrador. Revisa y captura los nuevos valores; el producto no se modifica hasta guardar.</p>
+        <p>Talla actual: @Modelo.Talla · Hombre: @Modelo.TallaHombre · Mujer: @Modelo.TallaMujer</p>
+    </ConfirmacionOperacion>
+}
+@code {
+    private TipoTallaCalzado? Pendiente;
+    private void CambiarTipo(ChangeEventArgs e){if(Enum.TryParse<TipoTallaCalzado>(e.Value?.ToString(),out var tipo))Solicitar(tipo);}
+    private void Solicitar(TipoTallaCalzado tipo)
+    {
+        if(Deshabilitado||tipo==Modelo.TipoTalla)return;
+        if(!string.IsNullOrWhiteSpace(Modelo.Talla)||Modelo.TallaHombre is not null||Modelo.TallaMujer is not null)Pendiente=tipo;
+        else {Modelo.TipoTalla=tipo;Modelo.CambiarTipoTalla();}
+    }
+    private void Confirmar(){if(Pendiente is not {} tipo)return;Modelo.TipoTalla=tipo;Modelo.CambiarTipoTalla();Pendiente=null;}
+
+    [Parameter, EditorRequired] public ProductoFormModel Modelo { get; set; } = null!;
+    [Parameter] public bool Deshabilitado { get; set; }
+}

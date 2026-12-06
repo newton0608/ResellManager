@@ -3,6 +3,8 @@ namespace ResellManager.Domain.Entities;
 public class Producto
 {
     public int Id { get; set; }
+    public bool Archivado { get; set; }
+    public long Version { get; set; }
     public string CodigoInterno { get; set; } = string.Empty;
     public string? CodigoBarras { get; set; }
     public string Nombre { get; set; } = string.Empty;
@@ -11,6 +13,11 @@ public class Producto
     public string? Modelo { get; set; }
     public string? Color { get; set; }
     public string? Talla { get; set; }
+    public bool EsCalzado { get; set; }
+    public ResellManager.Domain.Enums.TipoTallaCalzado TipoTalla { get; set; }
+    public decimal? TallaHombre { get; set; }
+    public decimal? TallaMujer { get; set; }
+
     public decimal? ContenidoMl { get; set; }
     public decimal? PesoGramos { get; set; }
     public string? Presentacion { get; set; }

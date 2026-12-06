@@ -62,3 +62,18 @@ Cambiar un enlace público no autoriza tocar proxy/DNS ni exponer datos privados
 
 Configuración del contacto, migración y validación de V1.4 se mantienen en
 [su contrato](catalogo-v1-4.md#implementación-y-configuración-v14).
+
+## Productos archivados — v1.6.0 en rama
+
+El archivo excluye productos de listados, variantes, fichas e imágenes públicas,
+incluso por URL directa. No elimina evidencia de inventario ni historial. Las
+lecturas siguientes usan el precio/portada vigentes y las respuestas JSON siguen
+con `no-store`. [Contrato y aceptación pendiente](gestion-productos-v1-6.md).
+
+## Calzado estructurado v1.6.0 en rama
+
+La ficha pública añade `esCalzado`, `tipoTalla`, `tallaHombre` y `tallaMujer`
+como datos comerciales explícitos. `talla` conserva la presentación convencional
+o compacta M6/W8. Búsquedas por cualquiera de ambas tallas conservan los mismos
+criterios de disponibilidad y archivo. No publica referencias de archivos,
+versiones administrativas, costos ni cantidades de stock. [Contrato](gestion-productos-v1-6.md).

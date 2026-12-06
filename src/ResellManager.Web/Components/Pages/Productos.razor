@@ -22,6 +22,8 @@
         </a>
     </section>
 
+    <a class="ui-button border-ui-control bg-white" href="/productos/grupos">Gestionar grupos de variantes</a>
+
     @if (!string.IsNullOrWhiteSpace(MensajeExito))
     {
         <div class="rounded-2xl border border-solid border-ui-success/20 bg-ui-success/5 px-4 py-3 text-sm leading-6 text-ui-success" role="status">@MensajeExito</div>
@@ -54,6 +56,7 @@
             }
         </div>
         <label class="flex items-center gap-3"><input type="checkbox" @bind="SinPrecio" disabled="@Ocupado" /> Sin precio asignado</label>
+        <label><input type="checkbox" @bind="Archivados" disabled="@Ocupado" /> Ver solo archivados</label>
         <details class="min-w-0 md:col-span-3">
             <summary class="ui-button border-ui-control bg-white">Filtros avanzados</summary>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -71,6 +74,9 @@
         </details>
     </form>
 
+    @if(Seleccionados.Count>0 && !Archivados)
+    { <a class="ui-button border-ui-control bg-white" href="@($"/productos/grupos?productos={string.Join(",",Seleccionados.Keys)}")">Crear grupo desde @Seleccionados.Count seleccionados</a> }
+    @if (AvisoGestion is not null) { <p class="ui-card p-4" role="status">@AvisoGestion</p> }
     @if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {
         <div class="mensaje-error rounded-2xl border border-solid border-ui-danger/20 bg-ui-danger/5 px-4 py-3 text-sm leading-6 text-ui-danger" role="alert">
@@ -81,6 +87,13 @@
         </div>
     }
 
+    <div class="flex flex-wrap gap-3" role="group" aria-label="Vista de productos">
+        <button class="ui-button border-ui-control bg-white" aria-pressed="@(!VistaAgrupada)" disabled="@Ocupado" @onclick="()=>CambiarVista(false)">Vista individual</button>
+        <button class="ui-button border-ui-control bg-white" aria-pressed="@VistaAgrupada" disabled="@Ocupado" @onclick="()=>CambiarVista(true)">Vista agrupada por modelo</button>
+    </div>
+    @if(GrupoIniciado && !Cargando)
+    { <div hidden="@(!VistaAgrupada)"><ProductosVistaAgrupada OcupadoChanged="b=>OcupadoVista=b" Actualizados="GestionDesdeAgrupada" Filtros="FiltrosAplicados" Termino="@TerminoAplicado" CategoriaId="CategoriaAplicada" @key="(VersionBusqueda,RevisionVista)" /></div> }
+    <div hidden="@VistaAgrupada">
     @if (Cargando)
     {
         <div class="ui-card flex items-center gap-3 p-6 text-sm text-ui-muted" role="status" aria-live="polite">
@@ -110,11 +123,21 @@
                 <span class="text-sm text-ui-muted">@ProductosEncontrados.Count @(ProductosEncontrados.Count == 1 ? "producto cargado" : "productos cargados")</span>
             </div>
 
+            <div class="ui-card flex flex-wrap items-center gap-3 p-4" aria-label="Selección de productos">
+                <strong role="status">@Seleccionados.Count seleccionados</strong>
+                <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Seleccionados.Count == 0)" @onclick="AbrirLote">Gestionar selección</button>
+                <button class="ui-button border-ui-control bg-white" disabled="@(Ocupado || Seleccionados.Count == 0)" @onclick="() => Seleccionados.Clear()">Limpiar selección</button>
+                <p class="m-0 text-sm">Selecciona hasta 500 productos; al aplicar filtros se limpia la selección.</p>
+            </div>
             <ul class="m-0 list-none space-y-3 p-0" role="list">
                 @foreach (var producto in ProductosEncontrados)
                 {
                     <li @key="producto.Id" class="ui-card min-w-0">
                         <article aria-label="@producto.Nombre">
+                            <label class="flex items-center gap-2 px-4 pt-3">
+                                <input type="checkbox" checked="@Seleccionados.ContainsKey(producto.Id)" disabled="@Ocupado" @onchange="() => Seleccionar(producto)" />
+                                Seleccionar @producto.Nombre @(producto.Archivado ? "(archivado)" : "")
+                            </label>
                             <a class="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_1.25rem] items-start gap-x-3 gap-y-2 rounded-3xl p-4 text-ui-ink no-underline transition-colors duration-150 hover:bg-ui-accent/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent motion-reduce:transition-none sm:grid-cols-[5rem_minmax(0,1fr)_minmax(8rem,auto)_1.25rem] sm:items-center sm:gap-x-5 sm:p-5" href="/productos/@producto.Id" aria-label="@($"Ver detalle de {producto.Nombre}")">
                                 <span class="row-span-2 flex size-18 items-center justify-center overflow-hidden rounded-2xl border border-solid border-ui-border bg-ui-canvas text-ui-muted sm:row-span-1 sm:size-20">
                                     <ImagenProducto ProductoId="producto.Id" Referencia="@producto.ImagenPrincipalRuta"
@@ -195,14 +218,64 @@
             }
         </section>
     }
+    </div>
 </div>
 
 @if (PrecioEditado is not null)
 {
-    <PrecioProductoDialogo Producto="PrecioEditado" Guardado="PrecioGuardado" Cancelar="CerrarPrecio" @key="PrecioEditado.Id" />
+    <PrecioProductoDialogo Producto="PrecioEditado" Actualizados="GestionCompletada" Cancelar="CerrarPrecio" @key="PrecioEditado.Id" />
+}
+
+@if (LoteAbierto)
+{
+    <ProductoGestionDialogo Productos="Seleccionados.Values.ToArray()" Guardado="GestionCompletada" Cancelar="CerrarLote" />
 }
 
 @code {
+    private bool VistaAgrupada,GrupoIniciado,OcupadoVista,AgrupadosDesactualizados;
+    private int RevisionVista;
+    private void CambiarVista(bool agrupada){if(Ocupado)return;VistaAgrupada=agrupada;if(agrupada){GrupoIniciado=true;if(AgrupadosDesactualizados){RevisionVista++;AgrupadosDesactualizados=false;}}Seleccionados.Clear();}
+    private readonly Dictionary<int, ProductoDto> Seleccionados = [];
+    private bool LoteAbierto, Archivados;
+    private void Seleccionar(ProductoDto p)
+    {
+        if (Ocupado) return;
+        if (Seleccionados.Remove(p.Id)) return;
+        if (Seleccionados.Count >= 500) { AvisoGestion = "La selección admite hasta 500 productos."; return; }
+        Seleccionados.Add(p.Id, p);
+    }
+    private void AbrirLote() { if (!Ocupado && Seleccionados.Count > 0) LoteAbierto = true; }
+    private void CerrarLote() { LoteAbierto = false; FocoPendiente = true; }
+    private string? AvisoGestion;
+    private bool ActualizandoGestion;
+    private async Task GestionDesdeAgrupada(ProductoGestionResultado resultado)
+    {await GestionCompletada(resultado);AgrupadosDesactualizados=false;}
+    private async Task GestionCompletada(ProductoGestionResultado resultado)
+    {
+        ActualizandoGestion = true;AgrupadosDesactualizados=true;
+        PrecioEditado = null; LoteAbierto = false; Seleccionados.Clear(); FocoPendiente = true;
+        AvisoGestion = "Operación aplicada a " + resultado.Productos.Count + " productos. Selección limpia.";
+        try
+        {
+            foreach (var id in resultado.Productos)
+            {
+                var indice = ProductosEncontrados.FindIndex(x => x.Id == id);
+                if (indice < 0) continue;
+                var actual = resultado.Accion == AccionProducto.Eliminar ? null : (await ProductoService.ObtenerPorIdAsync(id)).Value;
+                if (actual is null || actual.Archivado != FiltrosAplicados.Archivados || (FiltrosAplicados.SinPrecio && actual.PrecioSugerido != 0))
+                {
+                    ProductosEncontrados.RemoveAt(indice); IdsCargados.Remove(id);
+                }
+                else ProductosEncontrados[indice] = actual;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "El lote se aplicó pero no fue posible refrescar el listado.");
+            AvisoGestion = "El lote se aplicó. No pudimos actualizar todas las tarjetas; pulsa Buscar para recargar los productos.";
+        }
+        finally { ActualizandoGestion = false; }
+    }
     private List<ProductoDto> ProductosEncontrados { get; } = [];
     private readonly HashSet<int> IdsCargados = [];
     private readonly CancellationTokenSource Vida = new();
@@ -219,7 +292,7 @@
     private int VersionBusqueda;
     private string? ErrorMessage { get; set; }
     private string? ErrorMas;
-    private bool Ocupado => Cargando || CargandoMas;
+    private bool Ocupado => Cargando || CargandoMas || OcupadoVista || ActualizandoGestion || PrecioEditado is not null || LoteAbierto;
     private bool SinPrecio, FocoPendiente;
     private string? MarcaFiltro, ModeloFiltro, ColorFiltro, TallaFiltro, PresentacionFiltro;
     private decimal? MlDesde, MlHasta, GramosDesde, GramosHasta;
@@ -227,17 +300,6 @@
     private ProductoDto? PrecioEditado;
     private void AbrirPrecio(ProductoDto producto) { if (!Ocupado) PrecioEditado = producto; }
     private void CerrarPrecio() { PrecioEditado = null; FocoPendiente = true; }
-    private async Task PrecioGuardado(ProductoDto producto)
-    {
-        var indice = ProductosEncontrados.FindIndex(x => x.Id == producto.Id);
-        if (indice >= 0)
-        {
-            if (FiltrosAplicados.SinPrecio) { ProductosEncontrados.RemoveAt(indice); IdsCargados.Remove(producto.Id); }
-            else ProductosEncontrados[indice] = producto;
-        }
-        CerrarPrecio();
-        if (FiltrosAplicados.SinPrecio && HayMas) await CargarMasAsync();
-    }
     private Task<ProductoPaginaDto> LeerPagina(ProductoCursorDto? cursor, CancellationToken ct)
         => FiltrosAplicados == new ProductoFiltros() ? ProductoService.ListarPaginaAsync(TerminoAplicado, CategoriaAplicada, cursor, ct:ct)
         : Proveedor.GetRequiredService<IProductoOperacionesService>().ListarAsync(FiltrosAplicados, TerminoAplicado, CategoriaAplicada, cursor, ct);
@@ -275,9 +337,10 @@
         ErrorMas = null;
         TerminoAplicado = Termino.Trim();
         CategoriaAplicada = CategoriaId;
-        FiltrosAplicados = new(SinPrecio, MarcaFiltro, ModeloFiltro, MlDesde, MlHasta, GramosDesde, GramosHasta, ColorFiltro, TallaFiltro, PresentacionFiltro);
+        FiltrosAplicados = new(SinPrecio, MarcaFiltro, ModeloFiltro, MlDesde, MlHasta, GramosDesde, GramosHasta, ColorFiltro, TallaFiltro, PresentacionFiltro, Archivados);
         BusquedaActiva = TerminoAplicado.Length > 0 || CategoriaAplicada.HasValue || FiltrosAplicados != new ProductoFiltros();
         VersionBusqueda++;
+        Seleccionados.Clear();
         ProductosEncontrados.Clear();
         IdsCargados.Clear();
         SiguienteCursor = null;
@@ -325,6 +388,7 @@
         if (Ocupado) return;
         Termino = string.Empty;
         CategoriaId = null;
+        Archivados = false;
         SinPrecio = false; MarcaFiltro = ModeloFiltro = ColorFiltro = TallaFiltro = PresentacionFiltro = null;
         MlDesde = MlHasta = GramosDesde = GramosHasta = null;
         await CargarProductosAsync();
@@ -357,7 +421,7 @@
     [JSInvokable]
     public async Task CargarMasDesdeScrollAsync()
     {
-        if (Descartado || Ocupado || !HayMas || ErrorMas is not null) return;
+        if (VistaAgrupada || Descartado || Ocupado || !HayMas || ErrorMas is not null) return;
         var carga = CargarMasAsync();
         await InvokeAsync(StateHasChanged);
         await carga;

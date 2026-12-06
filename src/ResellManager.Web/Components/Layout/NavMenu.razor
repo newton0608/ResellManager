@@ -13,6 +13,12 @@
                     <NavIcon Name="@item.Icon" />
                     <span>@item.Label</span>
                 </NavLink>
+                @if(item.Href=="/productos")
+                {
+                    <ul class="m-0 ml-6 list-none p-0" aria-label="Productos">
+                        <li><NavLink class="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm text-ui-muted no-underline hover:bg-ui-canvas [&.active]:text-ui-accent" href="/productos/grupos">Grupos de variantes</NavLink></li>
+                    </ul>
+                }
             </li>
         }
     </ul>

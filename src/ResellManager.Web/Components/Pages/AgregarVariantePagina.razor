@@ -1,0 +1,100 @@
+@page "/productos/{Id:int}/agregar-variante"
+@rendermode InteractiveServer
+@inject IProductoService Productos
+@inject ICategoriaService CategoriasService
+@inject IGrupoVariantesService Grupos
+@using ResellManager.Application.Common
+@using ResellManager.Domain.Enums
+<PageTitle>Agregar variantes | ResellManager</PageTitle>
+<div class="mx-auto min-w-0 max-w-5xl space-y-5">
+    <h1 class="text-3xl font-bold">Agregar variantes de calzado</h1>
+    @if(Error is not null){<p role="alert" class="text-ui-danger">@Error</p>}
+    @if(Creados.Count>0)
+    {
+        <p role="status">Variantes creadas, sin stock ni historial nuevo.</p>
+        <ul>@foreach(var p in Creados){<li><a href="/productos/@p.Id">@p.Nombre · @p.CodigoInterno · @p.TallaVisible</a></li>}</ul>
+        <a class="ui-button border-ui-control bg-white" href="/productos/grupos">Gestionar grupos</a>
+    }
+    else if(Origen is not null && Modelo is not null)
+    {
+        <p>Origen: <a href="/productos/@Id">@Origen.Nombre · @Origen.CodigoInterno · @Origen.TallaVisible</a>. Revisa los datos comerciales. El código interno será nuevo; el código comercial empieza vacío.</p>
+        <p>Modelo del origen: @Origen.Modelo. Revisa el modelo propuesto y quita cualquier sufijo de talla que no corresponda. No se modifica el producto original.</p>
+        <ProductoForm Modelo="Modelo" Categorias="Categorias" Guardando="@(Ocupado||Revisando)" MostrarImagenes="false" TextoGuardar="Revisar nuevas variantes" OnGuardar="Revisar" CancelarHref="@($"/productos/{Id}")">
+            <CamposAdicionales>
+                <section class="ui-card grid gap-4 p-4">
+                    <h2 class="text-xl font-semibold">Más tallas con los mismos datos comerciales</h2>
+                    <p>La talla del formulario será la primera variante. Las filas adicionales usan el mismo tipo de talla. Cada fila representa un producto y un par, incluso unisex.</p>
+                    <button type="button" class="ui-button border-ui-control bg-white" disabled="@(Ocupado||Revisando||Adicionales.Count>=49)" @onclick="()=>Adicionales.Add(new())">Agregar otra talla</button>
+                    @foreach(var fila in Adicionales)
+                    {
+                        <div class="grid gap-3 rounded-xl border border-solid border-ui-border p-3 sm:grid-cols-2" @key="fila">
+                            @if(Modelo.TipoTalla==TipoTallaCalzado.Convencional){<label>Talla <input class="ui-input" inputmode="decimal" @bind="fila.Talla" disabled="@(Ocupado||Revisando)" /></label>}
+                            @if(Modelo.TipoTalla is TipoTallaCalzado.Hombre or TipoTallaCalzado.Unisex){<label>Talla hombre <input class="ui-input" inputmode="decimal" @bind="fila.Hombre" disabled="@(Ocupado||Revisando)" /></label>}
+                            @if(Modelo.TipoTalla is TipoTallaCalzado.Mujer or TipoTallaCalzado.Unisex){<label>Talla mujer <input class="ui-input" inputmode="decimal" @bind="fila.Mujer" disabled="@(Ocupado||Revisando)" /></label>}
+                            <label>Código comercial nuevo (opcional) <input class="ui-input" @bind="fila.Codigo" disabled="@(Ocupado||Revisando)" /></label>
+                            <button type="button" class="ui-button border-ui-control bg-white" disabled="@(Ocupado||Revisando)" @onclick="()=>Adicionales.Remove(fila)">Quitar talla</button>
+                        </div>
+                    }
+                    @if(Grupo is not null){<p>Se vincularán al grupo existente: @Grupo.Nombre.</p>}
+                    else{<label>Nombre del grupo nuevo (incluye origen) <input class="ui-input" maxlength="150" @bind="NombreGrupo" disabled="@(Ocupado||Revisando)" /></label>}
+                    <label><input type="checkbox" @bind="CopiarImagenes" disabled="@(Ocupado||Revisando)" /> Copiar galería del origen con su portada y miniaturas (opcional)</label>
+                    <label><input type="checkbox" @bind="ModeloRevisado" disabled="@(Ocupado||Revisando)" /> Revisé el modelo: no contiene un sufijo de talla incorrecto</label>
+                </section>
+            </CamposAdicionales>
+        </ProductoForm>
+    }
+</div>
+@if(Revisando && Pendiente is not null)
+{
+    <ConfirmacionOperacion Titulo="Crear nuevas variantes" TextoConfirmar="Confirmar creación y vínculo" TextoEditar="Volver a editar" Ocupado="Ocupado" Error="@Error" OnEditar="()=>Revisando=false" OnConfirmar="Guardar">
+        <p>@Pendiente.Datos.Nombre · @Pendiente.Datos.Modelo · @Pendiente.Datos.Color · Q@Pendiente.Datos.PrecioSugerido</p>
+        <p>@Pendiente.Tallas.Count productos nuevos, códigos internos únicos, sin existencias ni historial. @(Grupo is null ? $"Se creará el grupo {NombreGrupo} con el origen." : $"Se agregarán al grupo {Grupo.Nombre}.")</p>
+        <p>@(CopiarImagenes ? "Se copiarán las fotografías; el origen y otras variantes conservan sus archivos." : "Sin copiar fotografías.")</p>
+        <ul>@foreach(var t in Pendiente.Tallas){<li>@TallasCalzado.Mostrar(Pendiente.Datos with {Talla=t.Talla,TallaHombre=t.TallaHombre,TallaMujer=t.TallaMujer}) · Código comercial: @(t.CodigoBarras??"vacío")</li>}</ul>
+    </ConfirmacionOperacion>
+}
+@code {
+    [Parameter] public int Id{get;set;}
+    private ProductoDto? Origen;private ProductoFormModel? Modelo;private GrupoEdicionDto? Grupo;
+    private IReadOnlyList<CategoriaDto> Categorias=[];private IReadOnlyList<ProductoDto> Creados=[];
+    private bool Ocupado,Revisando,CopiarImagenes,ModeloRevisado;private string? Error;private string NombreGrupo="";
+    private readonly List<Fila> Adicionales=[];private CrearVariantesInput? Pendiente;
+    private sealed class Fila {public string? Talla,Hombre,Mujer,Codigo;}
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var r=await Productos.ObtenerPorIdAsync(Id);
+            if(!r.IsSuccess||r.Value!.Archivado){Error="Origen no disponible. Restaura el producto antes de crear variantes.";return;}
+            Origen=r.Value;Categorias=await CategoriasService.ListarAsync();
+            if(!ValidacionProducto.EsCalzado(Origen.CategoriaId,Categorias)){Error="Elige una categoría clasificada como Calzado en la ficha original antes de crear nuevas tallas de calzado. La clasificación se configura en Categorías.";return;}
+            var g=await Grupos.PorProductoAsync(Id);
+            if(!g.IsSuccess){Error=g.ErrorMessage;return;}Grupo=g.Value;
+            Modelo=ProductoFormModel.FromDto(Origen);Modelo.PrepararNuevaVariante();Modelo.ActualizarCalzado(Categorias);
+            // Solo el nuevo borrador: retira el último token si reproduce exactamente la talla declarada del origen.
+            if(Origen.TallaVisible is {} talla && Modelo.Modelo?.EndsWith(" "+talla,StringComparison.OrdinalIgnoreCase)==true)
+                Modelo.Modelo=Modelo.Modelo[..^(talla.Length+1)].TrimEnd();
+            NombreGrupo=Origen.Nombre;
+        }
+        catch{Error="No pudimos cargar el origen. Recarga para reintentar.";}
+    }
+    private Task Revisar(ProductoFormModel modelo)
+    {
+        if(Ocupado)return Task.CompletedTask;Error=null;
+        if(!ModeloRevisado){Error="Confirma que revisaste el modelo para las nuevas tallas.";return Task.CompletedTask;}
+        var tallas=new List<VarianteNuevaInput>{new(modelo.Talla,modelo.TallaHombre,modelo.TallaMujer,modelo.CodigoBarras)};
+        tallas.AddRange(Adicionales.Select(x=>new VarianteNuevaInput(modelo.TipoTalla==TipoTallaCalzado.Convencional?x.Talla:null,modelo.TipoTalla is TipoTallaCalzado.Hombre or TipoTallaCalzado.Unisex?x.Hombre:null,modelo.TipoTalla is TipoTallaCalzado.Mujer or TipoTallaCalzado.Unisex?x.Mujer:null,x.Codigo)));
+        foreach(var t in tallas)if(TallasCalzado.Validar(modelo.ToInput() with {Talla=t.Talla,TallaHombre=t.TallaHombre,TallaMujer=t.TallaMujer}) is {} error){Error=error;return Task.CompletedTask;}
+        var siguiente=new CrearVariantesInput(Id,Origen!.Version,modelo.ToInput(),tallas,Grupo?.Id,Grupo?.Revision,NombreGrupo,CopiarImagenes,Pendiente?.Clave??Guid.NewGuid().ToString("N"));
+        // Un reintento sin edición conserva su clave; una edición explícita genera otro comando.
+        if(Pendiente is not null && System.Text.Json.JsonSerializer.Serialize(siguiente)!=System.Text.Json.JsonSerializer.Serialize(Pendiente))siguiente=siguiente with {Clave=Guid.NewGuid().ToString("N")};
+        Pendiente=siguiente;Revisando=true;return Task.CompletedTask;
+    }
+    private async Task Guardar()
+    {
+        if(Ocupado||Pendiente is null)return;Ocupado=true;Error=null;
+        try{var r=await Grupos.CrearVariantesAsync(Pendiente);if(!r.IsSuccess){Error=r.ErrorMessage;return;}Creados=r.Value!;Revisando=false;}
+        catch{Error="Resultado sin confirmar. Reintenta el mismo contenido antes de editar.";}
+        finally{Ocupado=false;}
+    }
+}

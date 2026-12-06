@@ -23,6 +23,10 @@ historial. Su estado físico y su reserva comercial son dimensiones distintas.
   confirmada busca exclusivamente un Producto local por `CodigoBarras` y, si
   existe, abre `/productos/{id}`; no cambia unidades, estados ni reservas.
 
+## Productos archivados
+
+Los selectores de unidades para nuevas ventas/reservas y la cola de recepción excluyen productos archivados. Recepciones y transiciones manuales también los rechazan por llamada directa. La baja no altera unidades ni reservas y bloquea existencias; anulaciones/devoluciones históricas conservan sus reglas. [Gestión v1.6.0 en rama](gestion-productos-v1-6.md).
+
 ## Dónde trabajar y validar
 
 [InventarioService](../../src/ResellManager.Infrastructure/Services/CompraInventarioServices.cs),

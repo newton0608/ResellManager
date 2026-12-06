@@ -57,6 +57,8 @@ La eliminación de clientes se deja fuera de la V1 porque un cliente puede estar
 
 Actualización 05/10/2026: la dirección para clientes/productos con historial es desactivación/reactivación, según [decisión 025](11_DecisionesDeDiseño.md#025-preservar-clientes-y-productos-con-historial), todavía sin implementación. Las opciones siguientes conservan el análisis original; no autorizan un DELETE físico:
 
+Actualización 05/12/2026: Producto tiene implementación en rama de [Gestión v1.6.0](modules/gestion-productos-v1-6.md), con archivo/restauración y borrado excepcional sin dependencias. Cliente mantiene el estado pendiente descrito aquí.
+
 - desactivación lógica del cliente en lugar de borrado físico;
 - impedir eliminación cuando existan ventas, pagos o pedidos relacionados;
 - conservar siempre el historial comercial aunque el cliente deje de estar activo;

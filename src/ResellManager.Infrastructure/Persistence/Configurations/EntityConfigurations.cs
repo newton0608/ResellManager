@@ -9,6 +9,7 @@ internal sealed class CategoriaConfiguration : IEntityTypeConfiguration<Categori
     public void Configure(EntityTypeBuilder<Categoria> b)
     {
         b.ToTable("Categorias"); b.HasKey(x => x.Id);
+        b.Property(x => x.TipoProducto).HasDefaultValue(ResellManager.Domain.Enums.TipoProductoCategoria.General);
         b.Property(x => x.Nombre).IsRequired().HasMaxLength(100);
         b.Property(x => x.Observaciones).HasMaxLength(500);
         b.HasOne(x => x.CategoriaPadre).WithMany(x => x.Subcategorias)
@@ -56,12 +57,18 @@ internal sealed class ProductoConfiguration : IEntityTypeConfiguration<Producto>
         b.Property(x => x.CodigoInterno).IsRequired().HasMaxLength(50);
         b.HasIndex(x => x.CodigoInterno).IsUnique();
         b.Property(x => x.CodigoBarras).HasMaxLength(100);
+        b.Property(x => x.Archivado).HasDefaultValue(false);
+        b.Property(x => x.Version).HasDefaultValue(0L).IsConcurrencyToken();
         b.Property(x => x.Nombre).IsRequired().HasMaxLength(150);
         b.Property(x => x.Descripcion).HasMaxLength(500);
         b.Property(x => x.Marca).HasMaxLength(100);
         b.Property(x => x.Modelo).HasMaxLength(100);
         b.Property(x => x.Color).HasMaxLength(50);
         b.Property(x => x.Talla).HasMaxLength(30);
+        b.Property(x => x.EsCalzado).HasDefaultValue(false);
+        b.Property(x => x.TipoTalla).HasDefaultValue(ResellManager.Domain.Enums.TipoTallaCalzado.Convencional);
+        b.Property(x => x.TallaHombre).HasColumnType("TEXT");
+        b.Property(x => x.TallaMujer).HasColumnType("TEXT");
         b.Property(x => x.ContenidoMl).HasColumnType("decimal(12,2)");
         b.Property(x => x.PesoGramos).HasColumnType("decimal(12,2)");
         b.Property(x => x.Presentacion).HasMaxLength(100);

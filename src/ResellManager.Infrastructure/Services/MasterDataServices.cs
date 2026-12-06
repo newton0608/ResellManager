@@ -208,7 +208,7 @@ public sealed class CategoriaService(ResellManagerDbContext db) : ICategoriaServ
         {
             Nombre = input.Nombre.Trim(),
             Observaciones = input.Observaciones?.Trim(),
-            CategoriaPadreId = input.CategoriaPadreId
+            CategoriaPadreId = input.CategoriaPadreId, TipoProducto=input.TipoProducto??ResellManager.Domain.Enums.TipoProductoCategoria.General
         };
         db.Categorias.Add(categoria);
         await db.SaveChangesAsync(ct);
@@ -227,6 +227,7 @@ public sealed class CategoriaService(ResellManagerDbContext db) : ICategoriaServ
         categoria.Nombre = input.Nombre.Trim();
         categoria.Observaciones = input.Observaciones?.Trim();
         categoria.CategoriaPadreId = input.CategoriaPadreId;
+        if(input.TipoProducto is {} tipo)categoria.TipoProducto=tipo;
         await db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
         return await ObtenerPorIdAsync(id, ct);
@@ -247,6 +248,7 @@ public sealed class CategoriaService(ResellManagerDbContext db) : ICategoriaServ
 
     private async Task<string?> ValidarAsync(CategoriaInput input, int? id, CancellationToken ct)
     {
+        if (input.TipoProducto is {} tipo && !Enum.IsDefined(tipo)) return "Tipo de categoría inválido.";
         if (string.IsNullOrWhiteSpace(input.Nombre)) return "El nombre es obligatorio.";
         if (!input.CategoriaPadreId.HasValue) return null;
         if (input.CategoriaPadreId == id) return "Una categoría no puede ser su propia categoría padre.";
@@ -262,10 +264,10 @@ public sealed class CategoriaService(ResellManagerDbContext db) : ICategoriaServ
 
     private static IQueryable<CategoriaDto> Query(IQueryable<Categoria> categorias) => categorias.AsNoTracking()
         .Select(x => new CategoriaDto(x.Id, x.Nombre, x.Observaciones, x.CategoriaPadreId,
-            x.CategoriaPadre == null ? null : x.CategoriaPadre.Nombre, x.Subcategorias.Any()));
+            x.CategoriaPadre == null ? null : x.CategoriaPadre.Nombre, x.Subcategorias.Any()) {TipoProducto=x.TipoProducto});
 }
 
-public sealed class ProductoService(ResellManagerDbContext db) : IProductoService, IConsultaProductoCodigoBarras
+public sealed class ProductoService(ResellManagerDbContext db, ICuentaOperativa? acceso = null) : IProductoService, IConsultaProductoCodigoBarras
 {
     public Task<ProductoPaginaDto> ListarPaginaAsync(string? termino = null, int? categoriaId = null,
         ProductoCursorDto? cursor = null, int tamano = 20, CancellationToken ct = default) => ListarCoreAsync(null, termino, categoriaId, cursor, tamano, ct);
@@ -281,28 +283,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         var texto = (termino ?? string.Empty).Trim().ToLowerInvariant();
         var contexto = filtros is null || filtros == new ProductoFiltros() ? null : FinanzasService.Huella(filtros);
         if (cursor is not null && cursor.Contexto != contexto) throw new ArgumentException("El cursor no pertenece a estos filtros.");
-        IQueryable<Producto> consulta = db.Productos.AsNoTracking();
-        if (filtros is { } f)
-        {
-            if (f.MlDesde < 0 || f.MlHasta < 0 || f.GramosDesde < 0 || f.GramosHasta < 0 || f.MlDesde > f.MlHasta || f.GramosDesde > f.GramosHasta)
-                throw new ArgumentException("Rangos inválidos.");
-            if(f.SinPrecio) consulta=consulta.Where(x=>x.PrecioSugerido==0);
-            if(!string.IsNullOrWhiteSpace(f.Marca)) consulta=consulta.Where(x=>x.Marca!=null&&x.Marca.ToLower().Contains(f.Marca.Trim().ToLower()));
-            if(!string.IsNullOrWhiteSpace(f.Modelo)) consulta=consulta.Where(x=>x.Modelo!=null&&x.Modelo.ToLower().Contains(f.Modelo.Trim().ToLower()));
-            if(!string.IsNullOrWhiteSpace(f.Color)) consulta=consulta.Where(x=>x.Color!=null&&x.Color.ToLower().Contains(f.Color.Trim().ToLower()));
-            if(!string.IsNullOrWhiteSpace(f.Talla)) consulta=consulta.Where(x=>x.Talla!=null&&x.Talla.ToLower()==f.Talla.Trim().ToLower());
-            if(!string.IsNullOrWhiteSpace(f.Presentacion)) consulta=consulta.Where(x=>x.Presentacion!=null&&x.Presentacion.ToLower().Contains(f.Presentacion.Trim().ToLower()));
-            if(f.MlDesde.HasValue)consulta=consulta.Where(x=>x.ContenidoMl>=f.MlDesde);
-            if(f.MlHasta.HasValue)consulta=consulta.Where(x=>x.ContenidoMl<=f.MlHasta);
-            if(f.GramosDesde.HasValue)consulta=consulta.Where(x=>x.PesoGramos>=f.GramosDesde);
-            if(f.GramosHasta.HasValue)consulta=consulta.Where(x=>x.PesoGramos<=f.GramosHasta);
-        }
-        if (texto.Length > 0)
-            consulta = consulta.Where(x => x.Nombre.ToLower().Contains(texto)
-                || x.CodigoInterno.ToLower().Contains(texto)
-                || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower().Contains(texto))
-                || (x.CodigoBarras != null && x.CodigoBarras.ToLower().Contains(texto)));
-        if (categoriaId.HasValue) consulta = consulta.Where(x => x.CategoriaId == categoriaId.Value);
+        var consulta=ConsultaFiltrada(filtros,termino,categoriaId);
         var filas = consulta.Select(x => new { Producto = x, Exacta = texto.Length > 0
             && (x.CodigoInterno.ToLower() == texto || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower() == texto) || (x.CodigoBarras != null && x.CodigoBarras.ToLower() == texto)) });
         if (cursor is not null)
@@ -317,13 +298,50 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
                 Producto = new ProductoDto(x.Producto.Id, x.Producto.CodigoInterno, x.Producto.CodigoBarras,
                     x.Producto.Nombre, x.Producto.Descripcion, x.Producto.Marca, x.Producto.Modelo, x.Producto.Color,
                     x.Producto.Talla, x.Producto.PrecioSugerido, x.Producto.CategoriaId, x.Producto.Categoria.Nombre,
-                    x.Producto.ContenidoMl, x.Producto.PesoGramos, x.Producto.Presentacion, x.Producto.ImagenPrincipalRuta),
+                    x.Producto.ContenidoMl, x.Producto.PesoGramos, x.Producto.Presentacion, x.Producto.ImagenPrincipalRuta) { GrupoId = db.VinculosVariantes.Where(v=>v.ProductoId==x.Producto.Id).Select(v=>(Guid?)v.GrupoId).FirstOrDefault(), EsCalzado = x.Producto.Categoria.TipoProducto==ResellManager.Domain.Enums.TipoProductoCategoria.Calzado || x.Producto.Categoria.CategoriaPadre!=null&&x.Producto.Categoria.CategoriaPadre.TipoProducto==ResellManager.Domain.Enums.TipoProductoCategoria.Calzado, TipoTalla = x.Producto.TipoTalla, TallaHombre = x.Producto.TallaHombre, TallaMujer = x.Producto.TallaMujer, Archivado = x.Producto.Archivado, Version = x.Producto.Version },
                 x.Exacta
             }).ToListAsync(ct);
         var hayMas = pagina.Count > tamano;
         if (hayMas) pagina.RemoveAt(tamano);
         var siguiente = hayMas ? new ProductoCursorDto(pagina[^1].Producto.Nombre, pagina[^1].Producto.Id, pagina[^1].Exacta, contexto) : null;
         return new(pagina.Select(x => x.Producto).ToList(), hayMas, siguiente);
+    }
+
+    internal IQueryable<Producto> ConsultaFiltrada(ProductoFiltros? filtros,string? termino,int? categoriaId)
+    {
+        var texto=(termino??string.Empty).Trim().ToLowerInvariant();
+        IQueryable<Producto> consulta = db.Productos.AsNoTracking().Where(x => x.Archivado == (filtros != null && filtros.Archivados));
+        if (filtros is { } f)
+        {
+            if (f.MlDesde < 0 || f.MlHasta < 0 || f.GramosDesde < 0 || f.GramosHasta < 0 || f.MlDesde > f.MlHasta || f.GramosDesde > f.GramosHasta)
+                throw new ArgumentException("Rangos inválidos.");
+            if(f.SinPrecio) consulta=consulta.Where(x=>x.PrecioSugerido==0);
+            if(!string.IsNullOrWhiteSpace(f.Marca)) consulta=consulta.Where(x=>x.Marca!=null&&x.Marca.ToLower().Contains(f.Marca.Trim().ToLower()));
+            if(!string.IsNullOrWhiteSpace(f.Modelo)) consulta=consulta.Where(x=>x.Modelo!=null&&x.Modelo.ToLower().Contains(f.Modelo.Trim().ToLower()));
+            if(!string.IsNullOrWhiteSpace(f.Color)) consulta=consulta.Where(x=>x.Color!=null&&x.Color.ToLower().Contains(f.Color.Trim().ToLower()));
+            if(!string.IsNullOrWhiteSpace(f.Talla))
+            {
+                var talla = f.Talla.Trim().ToLowerInvariant();
+                decimal? numero = TallasCalzado.Intentar(talla, out var n) ? n : null;
+                consulta=consulta.Where(x=>x.Talla!=null&&x.Talla.ToLower()==talla || numero!=null&&(x.TallaHombre==numero||x.TallaMujer==numero));
+            }
+            if(!string.IsNullOrWhiteSpace(f.Presentacion)) consulta=consulta.Where(x=>x.Presentacion!=null&&x.Presentacion.ToLower().Contains(f.Presentacion.Trim().ToLower()));
+            if(f.MlDesde.HasValue)consulta=consulta.Where(x=>x.ContenidoMl>=f.MlDesde);
+            if(f.MlHasta.HasValue)consulta=consulta.Where(x=>x.ContenidoMl<=f.MlHasta);
+            if(f.GramosDesde.HasValue)consulta=consulta.Where(x=>x.PesoGramos>=f.GramosDesde);
+            if(f.GramosHasta.HasValue)consulta=consulta.Where(x=>x.PesoGramos<=f.GramosHasta);
+        }
+        decimal? tallaBuscada = TallasCalzado.Intentar(texto, out var nTalla) ? nTalla : null;
+        if (texto.Length > 0)
+            consulta = consulta.Where(x => x.Nombre.ToLower().Contains(texto)
+                || (x.Marca != null && x.Marca.ToLower().Contains(texto)) || (x.Modelo != null && x.Modelo.ToLower().Contains(texto))
+                || (x.Talla != null && x.Talla.ToLower() == texto) || (tallaBuscada != null && (x.TallaHombre == tallaBuscada || x.TallaMujer == tallaBuscada))
+                || x.CodigoInterno.ToLower().Contains(texto)
+                || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower().Contains(texto))
+                || (x.CodigoBarras != null && x.CodigoBarras.ToLower().Contains(texto)));
+        if (categoriaId.HasValue) consulta = consulta.Where(x => x.CategoriaId == categoriaId.Value);
+        if(filtros?.ConGrupo is {} conGrupo)consulta=consulta.Where(p=>db.VinculosVariantes.Any(v=>v.ProductoId==p.Id)==conGrupo);
+        return consulta;
     }
 
     public async Task<ServiceResult<ProductoDto>> CrearAsync(
@@ -334,6 +352,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         await using var transaccion = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var asignado = await CodigosProducto.ReservarAsync(db, ct);
         var x = new Producto { Id = asignado.Id, CodigoInterno = asignado.Codigo };
+        input=await CategoriaValidadaAsync(input,ct);
         var error = await Validar(input, x.CodigoInterno, null, ct);
         if (error is not null)
             return ServiceResult<ProductoDto>.Failure(error);
@@ -354,15 +373,48 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
         var x = await db.Productos.FindAsync([id], ct);
         if (x is null)
             return ServiceResult<ProductoDto>.Failure("Producto no encontrado.");
+        await db.Entry(x).ReloadAsync(ct);
+        if (x.Archivado) return ServiceResult<ProductoDto>.Failure("El producto está archivado. Restáuralo antes de editar.");
+        if (input.VersionEsperada.HasValue && input.VersionEsperada != x.Version)
+            return ServiceResult<ProductoDto>.Failure("El producto cambió. Recarga antes de guardar.");
+        input=await CategoriaValidadaAsync(input,ct);
         var error = await Validar(input, x.CodigoInterno, id, ct);
         if (error is not null)
             return ServiceResult<ProductoDto>.Failure(error);
-        var errorVariante = await ProductoOperacionesService.ActualizarFirmaAsync(db, id, input, ct);
+        CuentaOperativa? actor = null;
+        if (x.PrecioSugerido != input.PrecioSugerido && acceso is not null)
+        {
+            actor = await acceso.ObtenerAsync(ct);
+            if (actor is null) return ServiceResult<ProductoDto>.Failure("Acceso requerido.");
+        }
+        var mismaIdentidad=x.Color==input.Color&&x.Talla==input.Talla&&x.TipoTalla==input.TipoTalla&&x.Presentacion==input.Presentacion&&x.ContenidoMl==input.ContenidoMl&&x.PesoGramos==input.PesoGramos
+            &&x.TallaHombre==(TallasCalzado.Intentar(input.TallaHombre,out var m)?m:null)&&x.TallaMujer==(TallasCalzado.Intentar(input.TallaMujer,out var w)?w:null);
+        var errorVariante = mismaIdentidad ? null : await ProductoOperacionesService.ActualizarFirmaAsync(db, id, input, ct);
         if (errorVariante is not null) return ServiceResult<ProductoDto>.Failure(errorVariante);
+        if (x.PrecioSugerido != input.PrecioSugerido)
+        {
+            db.CambiosPrecioProducto.Add(new() { Id = Guid.NewGuid(), ProductoId = id,
+                Anterior = x.PrecioSugerido, Nuevo = input.PrecioSugerido,
+                UsuarioId = actor?.UsuarioId ?? "sistema", RegistradoUtc = DateTime.UtcNow });
+        }
         Apply(x, input);
-        await db.SaveChangesAsync(ct);
-        if (transaccion is not null) await transaccion.CommitAsync(ct);
-        return await ObtenerPorIdAsync(id, ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            if (transaccion is not null) await transaccion.CommitAsync(ct);
+            return await ObtenerPorIdAsync(id, ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            return ServiceResult<ProductoDto>.Failure("El producto cambió. Recarga antes de guardar.");
+        }
+        catch
+        {
+            // No deja precio, firma ni auditoría pendientes para otro guardado del mismo circuito.
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<ServiceResult<ProductoDto>> ObtenerPorIdAsync(
@@ -377,7 +429,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
     }
 
     public async Task<IReadOnlyList<ProductoDto>> ListarAsync(CancellationToken ct = default) =>
-        await Query(db.Productos.OrderBy(x => x.Nombre)).ToListAsync(ct);
+        await Query(db.Productos.Where(x => !x.Archivado).OrderBy(x => x.Nombre)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ProductoDto>> BuscarAsync(
         string termino,
@@ -388,8 +440,11 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
     {
         termino = termino.Trim();
         var terminoMinusculas = termino.ToLowerInvariant();
-        var productos = db.Productos.Where(x =>
+        decimal? tallaBuscada = TallasCalzado.Intentar(termino, out var nTalla) ? nTalla : null;
+        var productos = db.Productos.Where(x => !x.Archivado).Where(x =>
             x.Nombre.ToLower().Contains(terminoMinusculas)
+            || (x.Marca != null && x.Marca.ToLower().Contains(terminoMinusculas)) || (x.Modelo != null && x.Modelo.ToLower().Contains(terminoMinusculas))
+            || (x.Talla != null && x.Talla.ToLower() == terminoMinusculas) || (tallaBuscada != null && (x.TallaHombre == tallaBuscada || x.TallaMujer == tallaBuscada))
             || x.CodigoInterno.ToLower().Contains(terminoMinusculas)
                 || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior.ToLower().Contains(terminoMinusculas))
             || (x.CodigoBarras != null && x.CodigoBarras.ToLower().Contains(terminoMinusculas))
@@ -406,17 +461,25 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
 
     public async Task<ProductoDto?> ObtenerPorCodigoBarrasAsync(string codigo, CancellationToken ct = default)
     {
-        var coincidencias = await Query(db.Productos.Where(x => x.CodigoBarras == codigo || x.CodigoInterno == codigo || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior == codigo)).OrderBy(x=>x.Id)).Take(2).ToListAsync(ct);
+        var coincidencias = await Query(db.Productos.Where(x => !x.Archivado).Where(x => x.CodigoBarras == codigo || x.CodigoInterno == codigo || db.CodigosAnterioresProducto.Any(a => a.ProductoId == x.Id && a.CodigoAnterior == codigo)).OrderBy(x=>x.Id)).Take(2).ToListAsync(ct);
         if(coincidencias.Count>1) throw new InvalidOperationException("Código ambiguo: coincide con más de un producto. Resuelve la colisión antes de continuar.");
         return coincidencias.SingleOrDefault();
     }
 
+    private async Task<ProductoInput> CategoriaValidadaAsync(ProductoInput input,CancellationToken ct)
+    {
+        var calzado=await db.Categorias.AsNoTracking().Where(c=>c.Id==input.CategoriaId)
+            .Select(c=>c.TipoProducto==ResellManager.Domain.Enums.TipoProductoCategoria.Calzado || c.CategoriaPadre!=null&&c.CategoriaPadre.TipoProducto==ResellManager.Domain.Enums.TipoProductoCategoria.Calzado).FirstOrDefaultAsync(ct);
+        return input with {EsCalzado=calzado};
+    }
     private async Task<string?> Validar(ProductoInput x, string codigoInterno, int? id, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(x.Nombre))
             return "El nombre es obligatorio.";
-        if (x.PrecioSugerido < 0)
-            return "El precio sugerido no puede ser negativo.";
+        var anterior = id.HasValue ? (await ObtenerPorIdAsync(id.Value,ct)).Value : null;
+        if (ValidacionProducto.Errores(x,anterior).FirstOrDefault() is {} errorProducto) return errorProducto;
+        if (x.PrecioSugerido < 0 || !FinanzasService.Moneda(x.PrecioSugerido))
+            return "El precio sugerido debe ser Q0 o mayor, con hasta dos decimales.";
         if (await CodigosProducto.BarcodeOcupaIdentificadorAsync(db, x.CodigoBarras, id, ct))
             return "El código de barras coincide con un código interno o alias de otro producto.";
         if (x.ContenidoMl is <= 0)
@@ -457,12 +520,16 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
     private static void Apply(Producto x, ProductoInput i)
     {
         x.CodigoBarras = i.CodigoBarras;
-        x.Nombre = i.Nombre.Trim();
-        x.Descripcion = i.Descripcion?.Trim();
-        x.Marca = i.Marca?.Trim();
-        x.Modelo = i.Modelo?.Trim();
-        x.Color = i.Color?.Trim();
-        x.Talla = i.Talla?.Trim();
+        if(x.Nombre != i.Nombre) x.Nombre = i.Nombre.Trim();
+        if(x.Descripcion != i.Descripcion) x.Descripcion = i.Descripcion?.Trim();
+        if(x.Marca != i.Marca) x.Marca = i.Marca?.Trim();
+        if(x.Modelo != i.Modelo) x.Modelo = i.Modelo?.Trim();
+        if(x.Color != i.Color) x.Color = i.Color?.Trim();
+        if(x.Talla != i.Talla) x.Talla = i.EsCalzado ? TallasCalzado.Normalizar(i.Talla) : i.Talla?.Trim();
+        x.EsCalzado = i.EsCalzado;
+        x.TipoTalla = i.TipoTalla;
+        x.TallaHombre = TallasCalzado.Intentar(i.TallaHombre, out var hombre) ? hombre : null;
+        x.TallaMujer = TallasCalzado.Intentar(i.TallaMujer, out var mujer) ? mujer : null;
         x.ContenidoMl = i.ContenidoMl;
         x.PesoGramos = i.PesoGramos;
         x.Presentacion = i.Presentacion?.Trim();
@@ -490,7 +557,7 @@ public sealed class ProductoService(ResellManagerDbContext db) : IProductoServic
                 x.PesoGramos,
                 x.Presentacion,
                 x.ImagenPrincipalRuta
-            ));
+            ) { GrupoId = db.VinculosVariantes.Where(v=>v.ProductoId==x.Id).Select(v=>(Guid?)v.GrupoId).FirstOrDefault(), EsCalzado = x.Categoria.TipoProducto==ResellManager.Domain.Enums.TipoProductoCategoria.Calzado || x.Categoria.CategoriaPadre!=null&&x.Categoria.CategoriaPadre.TipoProducto==ResellManager.Domain.Enums.TipoProductoCategoria.Calzado, TipoTalla = x.TipoTalla, TallaHombre = x.TallaHombre, TallaMujer = x.TallaMujer, Archivado = x.Archivado, Version = x.Version });
 }
 
 public sealed class ProveedorService(ResellManagerDbContext db) : IProveedorService
@@ -557,10 +624,10 @@ public sealed class ProveedorService(ResellManagerDbContext db) : IProveedorServ
 
     private static void Apply(Proveedor x, ProveedorInput i)
     {
-        x.Nombre = i.Nombre.Trim();
+        if(x.Nombre != i.Nombre) x.Nombre = i.Nombre.Trim();
         x.Telefono = i.Telefono?.Trim();
         x.CodigoPais = i.CodigoPais?.Trim();
-        x.Descripcion = i.Descripcion?.Trim();
+        if(x.Descripcion != i.Descripcion) x.Descripcion = i.Descripcion?.Trim();
     }
 
     private static ProveedorDto Map(Proveedor x) =>

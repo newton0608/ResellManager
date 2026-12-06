@@ -26,6 +26,24 @@ public sealed class ImportacionTemporalEndpointsIntegracionTests : PruebaWebAisl
     // Credencial ficticia exclusivamente para el host aislado de pruebas.
     private const string Clave = "clave-ficticia-importacion-pruebas-1234567890";
 
+    [Theory]
+    [InlineData("6,5","8.5",true)][InlineData("M6","8",false)][InlineData("6e0","8",false)][InlineData("6.55","8",false)]
+    public async Task Calzado_Api_ValidaYGuardaCamposSeparados_SinInventario(string hombre,string mujer,bool valido)
+    {
+        using var app=Habilitar();using var cliente=Cliente(app);var baseInput=await InputAsync(app);
+        await using(var scopeCategoria=app.Services.CreateAsyncScope()){var dbCategoria=scopeCategoria.ServiceProvider.GetRequiredService<ResellManagerDbContext>();var categoria=await dbCategoria.Categorias.FindAsync(baseInput.CategoriaId);categoria!.TipoProducto=ResellManager.Domain.Enums.TipoProductoCategoria.Calzado;await dbCategoria.SaveChangesAsync();}
+        var input=TallasCalzadoTests.Datos(baseInput.CategoriaId,m:hombre,w:mujer);
+        using var validar=await cliente.PostAsJsonAsync($"{Prefijo}/validar",new[]{input});
+        Assert.Equal(HttpStatusCode.OK,validar.StatusCode);
+        using(var json=JsonDocument.Parse(await validar.Content.ReadAsStringAsync()))Assert.Equal(valido,json.RootElement.GetProperty("resultados")[0].GetProperty("valido").GetBoolean());
+        using var cuerpo=Formulario(input);using var respuesta=await cliente.PostAsync($"{Prefijo}/crear",cuerpo);
+        Assert.Equal(valido?HttpStatusCode.Created:HttpStatusCode.Conflict,respuesta.StatusCode);
+        await using var scope=app.Services.CreateAsyncScope();var db=scope.ServiceProvider.GetRequiredService<ResellManagerDbContext>();
+        if(valido){var p=Assert.Single(await db.Productos.ToArrayAsync());Assert.Equal(6.5m,p.TallaHombre);Assert.Equal(8.5m,p.TallaMujer);Assert.Null(p.Talla);}
+        else Assert.Empty(await db.Productos.ToArrayAsync());
+        Assert.Empty(await db.UnidadesInventario.ToArrayAsync());
+    }
+
     [Fact]
     public async Task EndpointsDeshabilitados_NoExponenEstadoNiPermitenEscrituras()
     {

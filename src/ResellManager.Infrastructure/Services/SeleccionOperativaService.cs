@@ -19,7 +19,7 @@ public sealed class SeleccionOperativaService(ResellManagerDbContext db) : ISele
         return await PedidoService.Query(consulta).ToListAsync(ct);
     }
 
-    private IQueryable<UnidadInventario> Elegibles(int? productoId, int? pedidoId) => db.UnidadesInventario.AsNoTracking()
+    private IQueryable<UnidadInventario> Elegibles(int? productoId, int? pedidoId) => db.UnidadesInventario.AsNoTracking().Where(x => !x.Producto.Archivado)
         .Where(x => x.Estado == EstadoUnidadInventario.Disponible
             && (!productoId.HasValue || x.ProductoId == productoId.Value)
             && (x.DetallePedidoReservaId == null || (pedidoId.HasValue && x.DetallePedidoReserva!.PedidoId == pedidoId.Value)));
@@ -31,14 +31,15 @@ public sealed class SeleccionOperativaService(ResellManagerDbContext db) : ISele
         var consulta = Elegibles(productoId, pedidoId);
         if (soloReservadas) consulta = consulta.Where(x => pedidoId.HasValue && x.DetallePedidoReserva != null && x.DetallePedidoReserva.PedidoId == pedidoId.Value);
         if (excluir is { Count: > 0 }) consulta = consulta.Where(x => !excluir.Contains(x.Id));
-        if (texto.Length > 0) consulta = consulta.Where(x => x.CodigoInterno.ToLower().Contains(texto)
+        decimal? talla = ResellManager.Application.Common.TallasCalzado.Intentar(texto,out var n) ? n : null;
+        if (texto.Length > 0) consulta = consulta.Where(x => (x.Producto.Talla!=null&&x.Producto.Talla==texto) || (talla!=null&&(x.Producto.TallaHombre==talla||x.Producto.TallaMujer==talla)) || x.CodigoInterno.ToLower().Contains(texto)
             || x.Producto.Nombre.ToLower().Contains(texto) || x.Producto.CodigoInterno.ToLower().Contains(texto)
             || (x.Producto.CodigoBarras != null && x.Producto.CodigoBarras.ToLower().Contains(texto)));
         return await InventarioService.Query(consulta.OrderByDescending(x => x.DetallePedidoReservaId != null)
             .ThenByDescending(x => x.CodigoInterno.ToLower() == texto).ThenBy(x => x.CodigoInterno).Take(12)).ToListAsync(ct);
     }
 
-    private IQueryable<UnidadInventario> Reservables(int productoId) => db.UnidadesInventario.AsNoTracking()
+    private IQueryable<UnidadInventario> Reservables(int productoId) => db.UnidadesInventario.AsNoTracking().Where(x => !x.Producto.Archivado)
         .Where(x => x.ProductoId == productoId && x.DetallePedidoReservaId == null
             && (x.Estado == EstadoUnidadInventario.Comprada || x.Estado == EstadoUnidadInventario.EnTransito
                 || x.Estado == EstadoUnidadInventario.Disponible));

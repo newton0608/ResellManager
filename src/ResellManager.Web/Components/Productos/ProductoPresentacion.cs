@@ -12,7 +12,7 @@ public static class ProductoPresentacion
 
     public static string DatosBreves(ProductoDto producto)
     {
-        var partes = new[] { producto.Marca, producto.Modelo, producto.Talla }
+        var partes = new[] { producto.Marca, producto.Modelo, producto.TallaVisible }
             .Where(valor => !string.IsNullOrWhiteSpace(valor));
 
         return string.Join(" · ", partes);

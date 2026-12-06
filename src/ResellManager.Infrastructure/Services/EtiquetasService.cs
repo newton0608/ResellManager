@@ -32,6 +32,7 @@ public sealed partial class EtiquetasService(ResellManagerDbContext db, ICuentaO
                 : ServiceResult<LoteEtiquetasDto>.Failure("Clave usada con otro contenido.");
         var ids=productos.Select(x=>x.ProductoId).ToArray();
         var entidades=await db.Productos.AsNoTracking().Where(x=>ids.Contains(x.Id)).OrderBy(x=>x.Nombre).ThenBy(x=>x.Id).ToListAsync(ct);
+        if(entidades.Any(x=>x.Archivado)) return ServiceResult<LoteEtiquetasDto>.Failure("No se pueden preparar etiquetas de productos archivados.");
         if(entidades.Count!=productos.Count) return ServiceResult<LoteEtiquetasDto>.Failure("Algún producto ya no existe.");
         if(entidades.Any(p=>string.IsNullOrWhiteSpace(p.Nombre))) return ServiceResult<LoteEtiquetasDto>.Failure("Completa el nombre de todos los productos antes de preparar etiquetas.");
         var extras=await db.VinculosVariantes.AsNoTracking().Where(x=>ids.Contains(x.ProductoId)).ToDictionaryAsync(x=>x.ProductoId,x=>x.AtributosJson,ct);
@@ -60,7 +61,7 @@ public sealed partial class EtiquetasService(ResellManagerDbContext db, ICuentaO
         var actuales=await db.Productos.AsNoTracking().Where(x=>ids.Contains(x.Id)).ToDictionaryAsync(x=>x.Id,ct);
         var extras=await db.VinculosVariantes.AsNoTracking().Where(x=>ids.Contains(x.ProductoId)).ToDictionaryAsync(x=>x.ProductoId,x=>x.AtributosJson,ct);
         var desactualizado=datos.Version<2 || datos.Filas.Any(x=>!actuales.TryGetValue(x.ProductoId,out var p)
-            || p.PrecioSugerido!=x.Precio || p.Nombre!=x.Nombre || p.CodigoInterno!=x.Codigo
+            || p.Archivado || p.PrecioSugerido!=x.Precio || p.Nombre!=x.Nombre || p.CodigoInterno!=x.Codigo
             || AtributosEtiquetas.Describir(p,extras.GetValueOrDefault(p.Id))!=x.Atributos);
         return ServiceResult<LoteEtiquetasDto>.Ok(Anotar(new(lote.Id,lote.CreadoUtc,lote.ImpresoUtc,datos.Perfil,datos.Filas,
             datos.Filas.Sum(x=>x.Copias),desactualizado,datos.Version),medir));
