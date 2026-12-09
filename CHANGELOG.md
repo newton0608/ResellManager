@@ -4,7 +4,7 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
-- Hotfix de vistas previas compartidas: identidad exclusiva de Virtuosa Store, Open Graph/Twitter Card y metadatos de producto desde servidor, con fallback público seguro. Pendiente de despliegue y aceptación en WhatsApp.
+- Hotfix de vistas previas compartidas: identidad exclusiva de Virtuosa Store, Open Graph/Twitter Card y metadatos de producto desde servidor, con fallback público seguro. Desplegado el 08/12/2026 mediante PR #41; aceptación en WhatsApp pendiente.
 
 ## v1.5.2 — tag del 06/12/2026
 

@@ -65,7 +65,7 @@ Configuración del contacto, migración y validación de V1.4 se mantienen en
 
 ## Vista previa al compartir enlaces
 
-Hotfix implementado en rama, pendiente de despliegue y aceptación en WhatsApp.
+Hotfix desplegado el 08/12/2026 (Guatemala), mediante PR #41. [Registro de producción](../deployment/produccion-social-20261208.md). Aceptación de la tarjeta en WhatsApp pendiente.
 El HTML inicial incluye Open Graph, Twitter Card, descripción y canonical de
 Virtuosa Store, sin depender de JavaScript. La portada usa el logo de Virtuosa;
 las fichas obtienen nombre, descripción e imagen mediante ICatalogoPublicoService,
