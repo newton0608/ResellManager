@@ -8,7 +8,13 @@ de scanner, etiquetas y esbuild se instalan desde `package-lock.json` con
 `npm ci --include=dev`; los estilos y sus fuentes se copian desde
 `src/ResellManager.Web/`. `.dockerignore` conserva estas entradas en el contexto.
 
-## Instalación activa — v1.5.2, 06/12/2026
+## Instalación activa: hotfix social de Virtuosa, 08/12/2026
+
+PR #41 integrado y desplegado, sin nuevas migraciones. Metadatos desde servidor,
+respaldo consistente, imagen anterior conservada y verificaciones públicas correctas.
+[Registro de producción](produccion-social-20261208.md). Aceptación en WhatsApp pendiente.
+
+## Instalación anterior — v1.5.2, 06/12/2026
 
 Hotfix de atributos largos y revisión B1, sin cambios de esquema ni infraestructura. Imagen construida desde `e32fe8a`, árbol idéntico a `86ea28b`; respaldo consistente, arranque aislado y health productivo correctos. [Registro](produccion-v1-5-2-20261206.md). Aceptación funcional y física pendiente.
 
