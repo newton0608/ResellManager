@@ -323,6 +323,60 @@ public sealed class CatalogoPublicoEndpointsTests : PruebaWebAislada
         Assert.DoesNotContain("Login", await respuesta.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task VistaPrevia_PortadaTieneIdentidadVirtuosaSinJavaScriptNiIconoAdministrativo()
+    {
+        using var cliente = CrearCliente();
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync("/catalogo?termino=zapatos"));
+        Assert.Contains("property=\"og:title\" content=\"Catálogo | Virtuosa Store\"", html);
+        Assert.Contains("property=\"og:image\" content=\"https://virtuosagt.com/branding/virtuosa/icon-white.jpg\"", html);
+        Assert.Contains("property=\"og:url\" content=\"https://virtuosagt.com/\"", html);
+        Assert.Contains("name=\"twitter:card\" content=\"summary_large_image\"", html);
+        Assert.DoesNotContain("resellmanager-icon.png", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<link[^>]*rel=\"icon\"[^>]*>"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VistaPrevia_FichaInicialUsaSoloNombreDescripcionEImagenPublicos(bool imagen)
+    {
+        var producto = await CrearProductoAsync(imagen: imagen);
+        using var cliente = CrearCliente();
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync($"/catalogo/{producto.ProductoId}"));
+        Assert.Contains("property=\"og:title\" content=\"Perfume público | Virtuosa Store\"", html);
+        Assert.Contains("property=\"og:description\" content=\"Fragancia floral\"", html);
+        Assert.Contains($"property=\"og:url\" content=\"https://virtuosagt.com/producto/{producto.ProductoId}\"", html);
+        var foto = imagen ? $"https://virtuosagt.com/api/catalogo/productos/{producto.ProductoId}/imagen"
+            : "https://virtuosagt.com/branding/virtuosa/icon-white.jpg";
+        Assert.Contains($"property=\"og:image\" content=\"{foto}\"", html);
+        Assert.DoesNotContain("PRIVADO", html);
+        Assert.DoesNotContain("74.12", html);
+        Assert.DoesNotContain("resellmanager-icon.png", html);
+    }
+
+    [Fact]
+    public async Task VistaPrevia_MaestroNoRecibidoNoExponeNombreNiDescripcion()
+    {
+        var producto = await CrearProductoAsync(disponible: false);
+        using var cliente = CrearCliente();
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync($"/catalogo/{producto.ProductoId}"));
+        Assert.Contains("property=\"og:title\" content=\"Catálogo | Virtuosa Store\"", html);
+        Assert.DoesNotContain("Perfume público", html);
+        Assert.DoesNotContain("Fragancia floral", html);
+    }
+
+    [Fact]
+    public async Task VistaPrevia_FichaRecibidaAgotadaConservaIdentidadPublica()
+    {
+        var producto = await CrearProductoAsync();
+        await OcuparUnidadAsync(producto, reservar: true);
+        using var cliente = CrearCliente();
+        var html = WebUtility.HtmlDecode(await cliente.GetStringAsync($"/catalogo/{producto.ProductoId}"));
+        Assert.Contains("property=\"og:title\" content=\"Perfume público | Virtuosa Store\"", html);
+        Assert.DoesNotContain("CLIENTE-PRIVADO", html);
+    }
+
     private HttpClient CrearCliente() => factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         AllowAutoRedirect = false,

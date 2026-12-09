@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject ICatalogoPublicoService CatalogoPublico
+@inject ILogger<CatalogoMetadatos> Logger
+
+<PageTitle>@Titulo</PageTitle>
+<HeadContent>
+    <link rel="icon" type="image/jpeg" href="/branding/virtuosa/icon-wine.jpg" />
+    <link rel="canonical" href="@Url" />
+    <meta name="description" content="@Descripcion" />
+    <meta property="og:site_name" content="Virtuosa Store" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="@Titulo" />
+    <meta property="og:description" content="@Descripcion" />
+    <meta property="og:url" content="@Url" />
+    <meta property="og:image" content="@Imagen" />
+    <meta property="og:image:alt" content="@(Producto?.Nombre ?? "Virtuosa Store")" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@Titulo" />
+    <meta name="twitter:description" content="@Descripcion" />
+    <meta name="twitter:image" content="@Imagen" />
+</HeadContent>
+
+@code {
+    [Parameter] public int? ProductoId { get; set; }
+    private const string Origen = "https://virtuosagt.com";
+    private const string DescripcionTienda = "Descubre ropa, calzado, accesorios, perfumes y más en Virtuosa Store. Consulta disponibilidad por WhatsApp.";
+    private ProductoCatalogoDetalleDto? Producto;
+    private CancellationTokenSource? Solicitud;
+    private string Titulo => Producto is null ? "Catálogo | Virtuosa Store" : Producto.Nombre + " | Virtuosa Store";
+    private string Descripcion => string.IsNullOrWhiteSpace(Producto?.Descripcion) ? DescripcionTienda : Producto.Descripcion;
+    private string Url => Producto is null ? Origen + "/" : Origen + "/producto/" + Producto.Id;
+    private string Imagen => Producto is { TieneImagenPrincipal: true }
+        ? Origen + "/api/catalogo/productos/" + Producto.Id + "/imagen"
+        : Origen + "/branding/virtuosa/icon-white.jpg";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Solicitud?.Cancel();
+        Solicitud?.Dispose();
+        var actual = new CancellationTokenSource();
+        Solicitud = actual;
+        Producto = null;
+        if (ProductoId is not > 0) return;
+        try
+        {
+            var resultado = await CatalogoPublico.ObtenerPorIdAsync(ProductoId.Value, actual.Token);
+            if (!actual.IsCancellationRequested && resultado.IsSuccess) Producto = resultado.Value;
+        }
+        catch (OperationCanceledException) when (actual.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "No fue posible preparar la vista previa pública del producto {ProductoId}.", ProductoId);
+        }
+    }
+    public void Dispose() { Solicitud?.Cancel(); Solicitud?.Dispose(); }
+}

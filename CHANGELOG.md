@@ -4,6 +4,8 @@ Las fechas siguientes corresponden a creación de tags; no son fechas exactas de
 
 ## Unreleased
 
+- Hotfix de vistas previas compartidas: identidad exclusiva de Virtuosa Store, Open Graph/Twitter Card y metadatos de producto desde servidor, con fallback público seguro. Desplegado el 08/12/2026 mediante PR #41; aceptación en WhatsApp pendiente.
+
 ## v1.5.2 — tag del 06/12/2026
 
 Referencia: `86ea28b30b479c3fd304116caae1aae55dbcd3cd`, árbol idéntico al candidato `e32fe8a`. Desplegado el 06/12/2026 a las 16:51:58 en Guatemala mediante PR #38, sin migraciones. [Registro de producción](docs/deployment/produccion-v1-5-2-20261206.md). Aceptación funcional y física pendiente.
