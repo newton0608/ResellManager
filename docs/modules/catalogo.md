@@ -62,3 +62,25 @@ Cambiar un enlace público no autoriza tocar proxy/DNS ni exponer datos privados
 
 Configuración del contacto, migración y validación de V1.4 se mantienen en
 [su contrato](catalogo-v1-4.md#implementación-y-configuración-v14).
+
+## Vista previa al compartir enlaces
+
+Hotfix implementado en rama, pendiente de despliegue y aceptación en WhatsApp.
+El HTML inicial incluye Open Graph, Twitter Card, descripción y canonical de
+Virtuosa Store, sin depender de JavaScript. La portada usa el logo de Virtuosa;
+las fichas obtienen nombre, descripción e imagen mediante ICatalogoPublicoService,
+con las mismas restricciones de publicación de la API pública. Una ficha
+inexistente, no pública o con fallo de consulta conserva una tarjeta genérica
+de la tienda. Una ficha pública sin foto conserva su nombre y descripción,
+con el logo de Virtuosa como imagen. Nunca se consultan entidades administrativas para metadatos.
+El origen canónico es https://virtuosagt.com y las fichas usan /producto/{id};
+no se toma del Host del request. Las imágenes se sirven por la API pública
+existente. El favicon corresponde al layout: Virtuosa en catálogo y ResellManager
+en administración/login. WhatsApp puede conservar tarjetas anteriores en caché;
+la verificación debe distinguir metadatos del servidor y refresco del cliente.
+
+Validación técnica del 08/12/2026: compilación sin advertencias ni errores y
+68 pruebas de CatalogoPublicoEndpointsTests, VirtuosaStoreUiTests y CatalogoUiTests
+aprobadas. Incluyen metadatos del HTML inicial sin JavaScript, fotos/fallback,
+maestros no recibidos y fichas recibidas agotadas. No equivale a aceptación
+de la vista previa en WhatsApp ni a despliegue en producción.
