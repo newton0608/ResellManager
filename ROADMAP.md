@@ -1,12 +1,16 @@
 # Roadmap
 
-## v1.6.0 — Gestión de productos (implementada en rama)
+## v1.6.0 — Gestión de productos e inventario (ampliación pendiente)
 
 Precio y portada por alcance explícito, selección múltiple, archivo/restauración
 y borrado excepcional sin dependencias implementados. Incluye administración de
 variantes, vista individual/agrupada, selección de variantes en Etiquetas,
 miniaturas reutilizadas, alta de variantes y calzado estructurado con taxonomía
 estable y límites de captura; migraciones aditivas y pruebas de integridad. [Contrato y QA pendiente](docs/modules/gestion-productos-v1-6.md).
+Ampliación de Inventario aprobada el 13/12/2026, pendiente de implementación y QA:
+vista agrupada predeterminada, miniatura por grupo, desglose de existencias,
+resumen, vista individual y filtros avanzados combinables.
+[Requisitos y aceptación](docs/modules/inventario.md#ampliación-v160-inventario-agrupado-y-filtros-avanzados).
 Sin integración, publicación ni despliegue; independiente del hotfix v1.5.2.
 
 Hotfix 03/12/2026 desplegado en v1.5.1; aceptación funcional/física pendiente: nombres largos ajustados visualmente en el diseño común SVG/PDF/B1. [Contrato](docs/modules/etiquetas-b1.md#diseño-y-geometría).

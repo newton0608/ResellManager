@@ -2,6 +2,7 @@
 
 - [x] v1.6.0 en rama: gestión centralizada de grupos, pestañas y conteos globales, vista cotidiana individual/agrupada, alta de variantes, selección explícita desde Etiquetas y miniaturas existentes.
 - [x] v1.6.0 en rama: calzado convencional/hombre/mujer/unisex, clasificación estable en categoría validada por servidor, decimales exactos y límites de captura con conservación de históricos. [Contrato](modules/gestion-productos-v1-6.md).
+- [ ] v1.6.0 (aprobado 13/12/2026): inventario agrupado con miniaturas, totales y desglose, vista individual, resumen y filtros avanzados de producto e inventario; implementar y validar [requisitos y aceptación](modules/inventario.md#ampliación-v160-inventario-agrupado-y-filtros-avanzados).
 - [ ] v1.6.0: QA visual móvil/escritorio en navegador compatible y aceptación física de impresión vigente. Las pruebas de render y estado no certifican esa aceptación.
 
 - [x] Hotfix 03/12/2026: ajuste visual de nombres largos en SVG/PDF/B1 (dos líneas, 8–6 pt y puntos suspensivos), con atributos y datos completos; desplegado en v1.5.1; aceptación funcional/física pendiente. [Contrato](modules/etiquetas-b1.md#diseño-y-geometría).

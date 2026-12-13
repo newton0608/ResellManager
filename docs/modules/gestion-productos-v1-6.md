@@ -1,6 +1,6 @@
 # Gestión de productos v1.6.0
 
-**Estado: implementado en rama, sin integración ni despliegue.** Sustituye para
+**Estado: gestión de productos implementada en rama, sin integración ni despliegue; ampliación de Inventario aprobada el 13/12/2026, pendiente de implementación y validación.** Sustituye para
 Producto la política de baja pendiente de la decisión 025. La validación técnica
 y las limitaciones de QA se registran en [la auditoría inicial](../auditorias/gestion-productos-v1-6-20261205.md)
 y [la ampliación validada](../auditorias/gestion-productos-v1-6-ampliacion-20261205.md).
@@ -268,6 +268,16 @@ y atributos dentro de una transacción. Un cambio concurrente requiere recargar;
 no se adopta una lista obsoleta como si fuera vigente. Se revisan archivados,
 duplicados y colisiones de firmas. Disolver retira vínculos, preservando datos,
 imágenes y existencias de todos los productos.
+
+## Inventario agrupado y filtros avanzados
+
+**Estado: requisitos aprobados el 13/12/2026; pendientes de implementación y QA
+en v1.6.0 (no constituyen una v1.6.1).** El objetivo es consultar rápidamente
+cuántas existencias hay de un modelo y cómo se distribuyen entre sus variantes,
+sin recorrer una tarjeta por cada unidad física. El contrato funcional y los
+criterios de aceptación están en [Inventario](inventario.md#ampliación-v160-inventario-agrupado-y-filtros-avanzados).
+Se mantienen las reglas vigentes de inventario, recepción, costos, reservas y
+scanner; esta ampliación no cambia existencias ni relaciones de productos.
 
 ## Selección de variantes en Etiquetas
 
